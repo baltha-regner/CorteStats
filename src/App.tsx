@@ -4,13 +4,15 @@ import { ConfigStep } from './components/ConfigStep';
 import { PreviewExportStep } from './components/PreviewExportStep';
 import { UploadStep } from './components/UploadStep';
 import { SAMPLE_MATCH_CSV } from './data/sampleMatch';
-import type {
-  MatchMetadata,
-  MetricKey,
-  ParsedDataset,
-  TagMapping,
-  TeamAssignment,
-  ThemeMode,
+import {
+  FORMAT_SPECS,
+  type ExportFormat,
+  type MatchMetadata,
+  type MetricKey,
+  type ParsedDataset,
+  type TagMapping,
+  type TeamAssignment,
+  type ThemeMode,
 } from './types';
 import {
   autoDetectMapping,
@@ -52,6 +54,7 @@ function getInitialTheme(): ThemeMode {
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('whatsapp');
   const [dataset, setDataset] = useState<ParsedDataset | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<TagMapping>(EMPTY_MAPPING);
@@ -274,7 +277,7 @@ export function App() {
                   CorteStats
                 </h1>
                 <span className="border border-[#0A192F]/30 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#0F172A]/75 tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200">
-                  4:5
+                  {FORMAT_SPECS[exportFormat].ratioLabel}
                 </span>
               </div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
@@ -392,7 +395,9 @@ export function App() {
               metadata={metadata}
               stats={stats}
               theme={theme}
+              format={exportFormat}
               onToggleTheme={toggleTheme}
+              onFormatChange={setExportFormat}
             />
           </>
         ) : (
@@ -409,8 +414,8 @@ export function App() {
               <span className="font-bold tabular-nums-mono">.xml</span> en el
               Paso 1, o presioná{' '}
               <strong>&ldquo;Cargar partido de ejemplo&rdquo;</strong> para
-              habilitar el mapeo y generar las 3 placas Instagram 4:5 al
-              instante.
+              habilitar el mapeo y generar las 3 placas listas para WhatsApp,
+              IG Feed o IG Historia al instante.
             </p>
           </section>
         )}
@@ -420,7 +425,7 @@ export function App() {
       <footer className="mt-6 border-t border-[#0A192F]/15 bg-[#F4F6F8] py-5 dark:border-slate-800 dark:bg-[#0A192F]">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-5 text-[11px] font-semibold tracking-[0.1em] text-[#0F172A]/60 sm:px-8 tabular-nums-mono dark:text-slate-400">
           <span>CORTESTATS // GENERADOR CLIENT-SIDE (SIN BACKEND)</span>
-          <span>FORMATO INSTAGRAM 4:5 · 1080×1350PX PNG</span>
+          <span>WHATSAPP 3:4 · IG FEED 4:5 · IG HISTORIA 9:16</span>
         </div>
       </footer>
     </div>

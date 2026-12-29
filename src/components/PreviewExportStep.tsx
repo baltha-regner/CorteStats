@@ -1,7 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { toPng } from 'html-to-image';
-import { Check, Download, Eye, Loader2, Moon, Sun } from 'lucide-react';
-import type { MatchMetadata, MatchStats, ThemeMode } from '../types';
+import { toBlob } from 'html-to-image';
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  Instagram,
+  Loader2,
+  MessageCircle,
+  Moon,
+  Smartphone,
+  Sun,
+} from 'lucide-react';
+import {
+  FORMAT_LIST,
+  FORMAT_SPECS,
+  type ExportFormat,
+  type MatchMetadata,
+  type MatchStats,
+  type ThemeMode,
+} from '../types';
 import { SlideCornerCorto } from './slides/SlideCornerCorto';
 import { SlideCuartos } from './slides/SlideCuartos';
 import { SlideResumen } from './slides/SlideResumen';
@@ -11,7 +30,9 @@ interface PreviewExportStepProps {
   metadata: MatchMetadata;
   stats: MatchStats;
   theme: ThemeMode;
+  format: ExportFormat;
   onToggleTheme: () => void;
+  onFormatChange: (format: ExportFormat) => void;
 }
 
 type SlideId = 'resumen' | 'corner-corto' | 'cuartos';
@@ -57,18 +78,76 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function buildWhatsAppCaption(
+  metadata: MatchMetadata,
+  stats: MatchStats
+): string {
+  const scoreA = metadata.manualScoreOverride
+    ? metadata.scoreA
+    : stats.teamA.goals;
+  const scoreB = metadata.manualScoreOverride
+    ? metadata.scoreB
+    : stats.teamB.goals;
+  const header = [metadata.tournament, metadata.matchDate]
+    .filter(Boolean)
+    .join(' · ');
+
+  const lines = [
+    `*${metadata.teamAName} ${scoreA} – ${scoreB} ${metadata.teamBName}*`,
+    header ? `_${header}_` : null,
+    `Ingresos al área: ${stats.teamA.circleEntries} vs ${stats.teamB.circleEntries}`,
+    `Tiros al arco: ${stats.teamA.shots} vs ${stats.teamB.shots}`,
+    `Córners cortos: ${stats.teamA.penaltyCornerGoals}/${stats.teamA.penaltyCorners} (${stats.teamA.penaltyCornerEffectiveness}%) vs ${stats.teamB.penaltyCornerGoals}/${stats.teamB.penaltyCorners} (${stats.teamB.penaltyCornerEffectiveness}%)`,
+    metadata.footerHandle ? `\n${metadata.footerHandle}` : null,
+  ].filter(Boolean);
+
+  return lines.join('\n');
+}
+
+function triggerBlobDownload(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.download = fileName;
+  link.href = url;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyBlobToClipboard(blob: Blob): Promise<boolean> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.clipboard?.write ||
+    typeof ClipboardItem === 'undefined'
+  ) {
+    return false;
+  }
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({ 'image/png': blob }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 interface ScaledSlidePreviewProps {
   showSafeZone: boolean;
   theme: ThemeMode;
+  format: ExportFormat;
   children: ReactNode;
 }
 
 function ScaledSlidePreview({
   showSafeZone,
   theme,
+  format,
   children,
 }: ScaledSlidePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const spec = FORMAT_SPECS[format];
   const [scale, setScale] = useState(0.32);
   const palette = getSlidePalette(theme);
 
@@ -79,7 +158,7 @@ function ScaledSlidePreview({
     const updateScale = () => {
       const width = el.clientWidth;
       if (width > 0) {
-        setScale(width / 1080);
+        setScale(width / spec.width);
       }
     };
 
@@ -87,62 +166,75 @@ function ScaledSlidePreview({
     const observer = new ResizeObserver(updateScale);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [spec.width, spec.height]);
 
-  const scaledHeight = Math.round(1350 * scale);
+  const isIg = format === 'ig-feed' || format === 'ig-story';
+  const safeTop = spec.safeTopPx ?? 40;
+  const safeBottom = spec.safeBottomPx ?? 40;
+  const safeSide = spec.safeSidePx ?? 40;
 
   return (
-    <div
-      ref={containerRef}
-      className="relative w-full overflow-hidden border-[1.5px] border-[#0A192F] dark:border-[#38BDF8]/50"
-      style={{
-        height: `${scaledHeight}px`,
-        backgroundColor: palette.exportBg,
-      }}
-    >
+    <div className="w-full border-[1.5px] border-[#0A192F] dark:border-[#38BDF8]/50">
       <div
-        className="pointer-events-none origin-top-left"
+        ref={containerRef}
+        className="relative w-full overflow-hidden"
         style={{
-          width: '1080px',
-          height: '1350px',
-          transform: `scale(${scale})`,
+          aspectRatio: spec.aspectCss,
+          backgroundColor: palette.exportBg,
         }}
       >
-        {children}
-      </div>
-
-      {/* Optional Instagram safe-margin guide (preview only, never exported) */}
-      {showSafeZone && (
         <div
-          className="pointer-events-none absolute border-2 border-dashed border-[#38BDF8] bg-[#38BDF8]/5"
+          className="pointer-events-none absolute left-0 top-0 origin-top-left"
           style={{
-            top: `${(48 / 1350) * 100}%`,
-            bottom: `${(48 / 1350) * 100}%`,
-            left: `${(48 / 1080) * 100}%`,
-            right: `${(48 / 1080) * 100}%`,
+            width: `${spec.width}px`,
+            height: `${spec.height}px`,
+            transform: `scale(${scale})`,
           }}
         >
-          <span className="absolute right-1.5 top-1 bg-[#38BDF8] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#0A192F] tabular-nums-mono">
-            Margen IG 48px
-          </span>
+          {children}
         </div>
-      )}
+
+        {/* Optional Instagram safe-margin guide (preview only, never exported) */}
+        {showSafeZone && isIg && (
+          <div
+            className="pointer-events-none absolute border-2 border-dashed border-[#38BDF8] bg-[#38BDF8]/5"
+            style={{
+              top: `${(safeTop / spec.height) * 100}%`,
+              bottom: `${(safeBottom / spec.height) * 100}%`,
+              left: `${(safeSide / spec.width) * 100}%`,
+              right: `${(safeSide / spec.width) * 100}%`,
+            }}
+          >
+            <span className="absolute right-1.5 top-1 bg-[#38BDF8] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#0A192F] tabular-nums-mono">
+              {format === 'ig-story' ? 'Zona segura Historia' : 'Margen IG Feed'}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+type ActionKind = 'download' | 'copy' | 'share';
 
 export function PreviewExportStep({
   metadata,
   stats,
   theme,
+  format,
   onToggleTheme,
+  onFormatChange,
 }: PreviewExportStepProps) {
   const [showSafeZone, setShowSafeZone] = useState(false);
-  const [exportingId, setExportingId] = useState<SlideId | 'all' | null>(null);
-  const [exportedMap, setExportedMap] = useState<
-    Partial<Record<SlideId, boolean>>
-  >({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [doneMap, setDoneMap] = useState<Record<string, boolean>>({});
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const spec = FORMAT_SPECS[format];
+  const isIgFormat = format === 'ig-feed' || format === 'ig-story';
+  const whatsappText = buildWhatsAppCaption(metadata, stats);
+  const whatsappWebUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
   const exportRefs: Record<SlideId, React.RefObject<HTMLDivElement | null>> = {
     resumen: useRef<HTMLDivElement>(null),
@@ -152,84 +244,232 @@ export function PreviewExportStep({
 
   const renderSlide = (id: SlideId) => {
     if (id === 'resumen') {
-      return <SlideResumen metadata={metadata} stats={stats} theme={theme} />;
+      return (
+        <SlideResumen
+          metadata={metadata}
+          stats={stats}
+          theme={theme}
+          format={format}
+        />
+      );
     }
     if (id === 'corner-corto') {
       return (
-        <SlideCornerCorto metadata={metadata} stats={stats} theme={theme} />
+        <SlideCornerCorto
+          metadata={metadata}
+          stats={stats}
+          theme={theme}
+          format={format}
+        />
       );
     }
-    return <SlideCuartos metadata={metadata} stats={stats} theme={theme} />;
+    return (
+      <SlideCuartos
+        metadata={metadata}
+        stats={stats}
+        theme={theme}
+        format={format}
+      />
+    );
   };
 
-  const exportSingleSlide = async (slide: SlideDescriptor): Promise<void> => {
+  const getFileName = (slide: SlideDescriptor) => {
+    const baseName =
+      slugify(`${metadata.teamAName}-vs-${metadata.teamBName}`) || 'partido';
+    const modeTag = theme === 'dark' ? 'oscuro' : 'claro';
+    return `cortestats-${baseName}-${slide.fileSuffix}-${spec.fileSlug}-${modeTag}.png`;
+  };
+
+  const renderSlideBlob = async (slide: SlideDescriptor): Promise<Blob> => {
     const node = exportRefs[slide.id].current;
-    if (!node) return;
+    if (!node) {
+      throw new Error('No se encontró el nodo de exportación.');
+    }
 
     await document.fonts.ready;
 
     const palette = getSlidePalette(theme);
     const options = {
-      width: 1080,
-      height: 1350,
-      canvasWidth: 1080,
-      canvasHeight: 1350,
+      width: spec.width,
+      height: spec.height,
+      canvasWidth: spec.width,
+      canvasHeight: spec.height,
       pixelRatio: 1,
       cacheBust: true,
       backgroundColor: palette.exportBg,
     };
 
-    let dataUrl: string;
+    let blob: Blob | null;
     try {
-      dataUrl = await toPng(node, options);
+      blob = await toBlob(node, options);
     } catch {
-      // Fallback if external font stylesheets block inlining (offline / strict CORS)
-      dataUrl = await toPng(node, { ...options, skipFonts: true });
+      blob = await toBlob(node, { ...options, skipFonts: true });
     }
 
-    const baseName =
-      slugify(`${metadata.teamAName}-vs-${metadata.teamBName}`) || 'partido';
-    const modeTag = theme === 'dark' ? 'oscuro' : 'claro';
-    const fileName = `cortestats-${baseName}-${slide.fileSuffix}-${modeTag}.png`;
-
-    const link = document.createElement('a');
-    link.download = fileName;
-    link.href = dataUrl;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    setExportedMap((prev) => ({ ...prev, [slide.id]: true }));
-    window.setTimeout(() => {
-      setExportedMap((prev) => ({ ...prev, [slide.id]: false }));
-    }, 2200);
+    if (!blob) {
+      throw new Error('No se pudo generar la imagen PNG.');
+    }
+    return blob;
   };
 
-  const handleExportOne = async (slide: SlideDescriptor) => {
+  const markDone = (key: string) => {
+    setDoneMap((prev) => ({ ...prev, [key]: true }));
+    window.setTimeout(() => {
+      setDoneMap((prev) => ({ ...prev, [key]: false }));
+    }, 2400);
+  };
+
+  const handleSlideAction = async (
+    slide: SlideDescriptor,
+    action: ActionKind
+  ) => {
+    const key = `${slide.id}:${action}`;
     setExportError(null);
-    setExportingId(slide.id);
+    setStatusMessage(null);
+    setBusyKey(key);
+
     try {
-      await exportSingleSlide(slide);
+      const blob = await renderSlideBlob(slide);
+      const fileName = getFileName(slide);
+
+      if (action === 'download') {
+        triggerBlobDownload(blob, fileName);
+        markDone(key);
+        return;
+      }
+
+      if (action === 'copy') {
+        const copied = await copyBlobToClipboard(blob);
+        if (copied) {
+          markDone(key);
+          setStatusMessage(
+            `${slide.title} copiada al portapapeles · Pegala en WhatsApp o donde quieras (Ctrl+V).`
+          );
+        } else {
+          triggerBlobDownload(blob, fileName);
+          markDone(key);
+          setStatusMessage(
+            `Tu navegador no permitió copiar imágenes directo: se descargó ${fileName}.`
+          );
+        }
+        return;
+      }
+
+      // action === 'share' (WhatsApp / native share sheet)
+      const file = new File([blob], fileName, { type: 'image/png' });
+      const nav = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+      if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+        try {
+          await nav.share({
+            files: [file],
+            title: `${metadata.teamAName} vs ${metadata.teamBName} · CorteStats`,
+            text: whatsappText,
+          });
+          markDone(key);
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+          }
+          throw err;
+        }
+        return;
+      }
+
+      // Desktop fallback: copy PNG for instant Ctrl+V inside WhatsApp Web/Desktop
+      const copied = await copyBlobToClipboard(blob);
+      if (copied) {
+        markDone(key);
+        setStatusMessage(
+          `Placa copiada al portapapeles · Abrí WhatsApp y pegala con Ctrl+V.`
+        );
+      } else {
+        triggerBlobDownload(blob, fileName);
+        markDone(key);
+        setStatusMessage(
+          `Se descargó ${fileName} lista para adjuntar en tu chat de WhatsApp.`
+        );
+      }
     } catch (err) {
       setExportError(
         err instanceof Error
-          ? `Error al exportar ${slide.title}: ${err.message}`
-          : `No se pudo exportar ${slide.title}.`
+          ? `Error al procesar ${slide.title}: ${err.message}`
+          : `No se pudo procesar ${slide.title}.`
       );
     } finally {
-      setExportingId(null);
+      setBusyKey(null);
     }
   };
 
-  const handleExportAll = async () => {
+  const handleBulkAction = async (action: 'download-all' | 'share-all') => {
     setExportError(null);
-    setExportingId('all');
+    setStatusMessage(null);
+    setBusyKey(action);
+
     try {
+      const files: { blob: Blob; fileName: string; file: File }[] = [];
       for (const slide of SLIDE_LIST) {
-        await exportSingleSlide(slide);
-        // Small breathing room between sequential browser downloads
+        const blob = await renderSlideBlob(slide);
+        const fileName = getFileName(slide);
+        files.push({
+          blob,
+          fileName,
+          file: new File([blob], fileName, { type: 'image/png' }),
+        });
+      }
+
+      if (action === 'download-all') {
+        for (const item of files) {
+          triggerBlobDownload(item.blob, item.fileName);
+          await new Promise((resolve) => window.setTimeout(resolve, 250));
+        }
+        setStatusMessage(
+          `Se descargaron las 3 placas en formato ${spec.shortLabel} (${spec.width}×${spec.height}px).`
+        );
+        markDone(action);
+        return;
+      }
+
+      // share-all
+      const nav = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+      };
+      const shareFiles = files.map((f) => f.file);
+      if (
+        typeof nav.share === 'function' &&
+        nav.canShare?.({ files: shareFiles })
+      ) {
+        try {
+          await nav.share({
+            files: shareFiles,
+            title: `${metadata.teamAName} vs ${metadata.teamBName} · CorteStats`,
+            text: whatsappText,
+          });
+          markDone(action);
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            return;
+          }
+          throw err;
+        }
+        return;
+      }
+
+      // Desktop fallback: download all 3 + copy caption text
+      for (const item of files) {
+        triggerBlobDownload(item.blob, item.fileName);
         await new Promise((resolve) => window.setTimeout(resolve, 250));
       }
+      try {
+        await navigator.clipboard?.writeText(whatsappText);
+      } catch {
+        // Ignore clipboard text error
+      }
+      setStatusMessage(
+        `Se descargaron las 3 placas (${spec.shortLabel}) y se copió el resumen del partido para pegar en WhatsApp.`
+      );
+      markDone(action);
     } catch (err) {
       setExportError(
         err instanceof Error
@@ -237,7 +477,7 @@ export function PreviewExportStep({
           : 'No se pudieron exportar las placas.'
       );
     } finally {
-      setExportingId(null);
+      setBusyKey(null);
     }
   };
 
@@ -254,15 +494,15 @@ export function PreviewExportStep({
           </span>
           <div>
             <h2 className="text-base font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
-              Vista previa en vivo y exportación
+              Vista previa y exportación
             </h2>
             <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
-              3 PLACAS INSTAGRAM 4:5 · PNG 1080×1350PX ALTA RESOLUCIÓN
+              {spec.shortLabel.toUpperCase()} · {spec.width}×{spec.height}PX PNG
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -281,38 +521,110 @@ export function PreviewExportStep({
             )}
           </button>
 
+          {isIgFormat && (
+            <button
+              type="button"
+              onClick={() => setShowSafeZone((v) => !v)}
+              className={`inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
+                showSafeZone
+                  ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#0A192F] dark:text-[#F8FAFC]'
+                  : 'border-[#0A192F]/35 bg-white text-[#0A192F] hover:border-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]'
+              }`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              Guía margen IG
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setShowSafeZone((v) => !v)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
-              showSafeZone
-                ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#0A192F] dark:text-[#F8FAFC]'
-                : 'border-[#0A192F]/35 bg-white text-[#0A192F] hover:border-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]'
-            }`}
+            disabled={busyKey !== null}
+            onClick={() => handleBulkAction('download-all')}
+            className="inline-flex cursor-pointer items-center gap-2 border-[1.5px] border-[#0A192F] bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8] dark:hover:bg-[#38BDF8] dark:hover:text-[#0A192F]"
           >
-            <Eye className="h-3.5 w-3.5" />
-            Guía margen seguro IG
+            {busyKey === 'download-all' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Descargar 3 (PNG)
           </button>
 
           <button
             type="button"
-            disabled={exportingId !== null}
-            onClick={handleExportAll}
+            disabled={busyKey !== null}
+            onClick={() => handleBulkAction('share-all')}
             className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#0A192F] bg-[#22C55E] px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#0A192F]"
           >
-            {exportingId === 'all' ? (
+            {busyKey === 'share-all' ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Exportando 3 placas...
+                Preparando 3 placas...
               </>
             ) : (
               <>
-                <Download className="h-3.5 w-3.5" />
-                Exportar las 3 placas (PNG)
+                <MessageCircle className="h-3.5 w-3.5" />
+                Enviar 3 por WhatsApp
               </>
             )}
           </button>
         </div>
+      </div>
+
+      {/* Format Selector Bar (WhatsApp vs IG Feed vs IG Story) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0A192F]/15 bg-white px-6 py-3.5 dark:border-slate-700/80 dark:bg-[#091426]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+            Formato de salida:
+          </span>
+          <div
+            role="group"
+            aria-label="Formato de placa"
+            className="inline-flex flex-wrap border-[1.5px] border-[#0A192F] bg-[#F4F6F8] dark:border-[#38BDF8]/50 dark:bg-[#0F1E36]"
+          >
+            {FORMAT_LIST.map((item, idx) => {
+              const isActive = format === item.id;
+              const Icon =
+                item.id === 'whatsapp'
+                  ? MessageCircle
+                  : item.id === 'ig-feed'
+                    ? Instagram
+                    : Smartphone;
+
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onFormatChange(item.id)}
+                  aria-pressed={isActive}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition tabular-nums-mono ${
+                    idx > 0
+                      ? 'border-l-[1.5px] border-[#0A192F] dark:border-[#38BDF8]/40'
+                      : ''
+                  } ${
+                    isActive
+                      ? item.id === 'whatsapp'
+                        ? 'bg-[#22C55E] text-[#0A192F]'
+                        : 'bg-[#38BDF8] text-[#0A192F]'
+                      : 'text-[#0A192F]/75 hover:bg-white dark:text-slate-300 dark:hover:bg-[#172B4D] dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                  <span className="opacity-70">({item.ratioLabel})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <span className="text-[11px] font-semibold tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+          {format === 'whatsapp'
+            ? 'Optimizado para chats y grupos de WhatsApp'
+            : format === 'ig-feed'
+              ? 'Proporción 4:5 vertical para el Feed de Instagram'
+              : 'Proporción 9:16 con márgenes seguros para Historias / Estados'}
+        </span>
       </div>
 
       <div className="p-6">
@@ -322,18 +634,45 @@ export function PreviewExportStep({
           </div>
         )}
 
+        {statusMessage && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-3 text-xs font-semibold text-[#0A192F] dark:bg-[#22C55E]/18 dark:text-emerald-100">
+            <span>{statusMessage}</span>
+            <a
+              href={whatsappWebUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 border border-[#0A192F] bg-[#22C55E] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#22C55E]"
+            >
+              Abrir WhatsApp
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        )}
+
         {/* Responsive 3-column Live Scaled Preview Grid */}
-        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <div
+          className={`grid gap-6 md:grid-cols-2 ${
+            format === 'ig-story' ? 'xl:grid-cols-3' : 'xl:grid-cols-3'
+          }`}
+        >
           {SLIDE_LIST.map((slide) => {
-            const isExporting = exportingId === slide.id;
-            const isExported = Boolean(exportedMap[slide.id]);
+            const shareKey = `${slide.id}:share`;
+            const copyKey = `${slide.id}:copy`;
+            const downloadKey = `${slide.id}:download`;
+            const isSharing = busyKey === shareKey;
+            const isCopying = busyKey === copyKey;
+            const isDownloading = busyKey === downloadKey;
 
             return (
               <article
                 key={slide.id}
-                className="flex flex-col border-[1.5px] border-[#0A192F]/25 bg-white p-4 dark:border-slate-700 dark:bg-[#0F1E36]"
+                className="flex min-w-0 flex-col border-[1.5px] border-[#0A192F]/25 bg-white p-4 dark:border-slate-700 dark:bg-[#0F1E36]"
               >
-                <ScaledSlidePreview showSafeZone={showSafeZone} theme={theme}>
+                <ScaledSlidePreview
+                  showSafeZone={showSafeZone}
+                  theme={theme}
+                  format={format}
+                >
                   {renderSlide(slide.id)}
                 </ScaledSlidePreview>
 
@@ -343,8 +682,8 @@ export function PreviewExportStep({
                       <h3 className="text-sm font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
                         {slide.title}
                       </h3>
-                      <span className="border border-[#0A192F]/20 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold text-[#0F172A]/75 tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-300">
-                        1080×1350
+                      <span className="shrink-0 border border-[#0A192F]/20 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold text-[#0F172A]/75 tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-300">
+                        {spec.width}×{spec.height}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-[#0F172A]/65 dark:text-slate-300">
@@ -352,33 +691,65 @@ export function PreviewExportStep({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={exportingId !== null}
-                    onClick={() => handleExportOne(slide)}
-                    className={`flex w-full cursor-pointer items-center justify-center gap-2 border-2 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                      isExported
-                        ? 'border-[#0A192F] bg-[#22C55E] text-[#0A192F] dark:border-[#22C55E]'
-                        : 'border-[#0A192F] bg-[#0A192F] text-white hover:bg-[#38BDF8] hover:text-[#0A192F] dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F] dark:hover:bg-white dark:hover:text-[#0A192F]'
-                    }`}
-                  >
-                    {isExporting ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Generando PNG...
-                      </>
-                    ) : isExported ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        PNG descargado
-                      </>
-                    ) : (
-                      <>
-                        <Download className="h-3.5 w-3.5" />
-                        Exportar PNG
-                      </>
-                    )}
-                  </button>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() => handleSlideAction(slide, 'share')}
+                      className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#0A192F] bg-[#22C55E] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#0A192F]"
+                    >
+                      {isSharing ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Preparando...
+                        </>
+                      ) : doneMap[shareKey] ? (
+                        <>
+                          <Check className="h-3.5 w-3.5" />
+                          Lista para WhatsApp
+                        </>
+                      ) : (
+                        <>
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Enviar por WhatsApp
+                        </>
+                      )}
+                    </button>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={busyKey !== null}
+                        onClick={() => handleSlideAction(slide, 'copy')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-[#F4F6F8] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                      >
+                        {isCopying ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : doneMap[copyKey] ? (
+                          <Check className="h-3.5 w-3.5 text-[#22C55E]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {doneMap[copyKey] ? 'Copiada' : 'Copiar'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={busyKey !== null}
+                        onClick={() => handleSlideAction(slide, 'download')}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#0A192F] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[#38BDF8] hover:text-[#0A192F] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F] dark:hover:bg-white"
+                      >
+                        {isDownloading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : doneMap[downloadKey] ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
+                        {doneMap[downloadKey] ? 'Descargada' : 'PNG'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </article>
             );
@@ -386,19 +757,43 @@ export function PreviewExportStep({
         </div>
       </div>
 
-      {/* Off-screen unscaled 1080x1350 export stage */}
+      {/* Off-screen unscaled export stage matching active format dimensions */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed left-[-10000px] top-0 -z-10 flex flex-col gap-6"
       >
-        <div ref={exportRefs.resumen} className="h-[1350px] w-[1080px]">
-          <SlideResumen metadata={metadata} stats={stats} theme={theme} />
+        <div
+          ref={exportRefs.resumen}
+          style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
+        >
+          <SlideResumen
+            metadata={metadata}
+            stats={stats}
+            theme={theme}
+            format={format}
+          />
         </div>
-        <div ref={exportRefs['corner-corto']} className="h-[1350px] w-[1080px]">
-          <SlideCornerCorto metadata={metadata} stats={stats} theme={theme} />
+        <div
+          ref={exportRefs['corner-corto']}
+          style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
+        >
+          <SlideCornerCorto
+            metadata={metadata}
+            stats={stats}
+            theme={theme}
+            format={format}
+          />
         </div>
-        <div ref={exportRefs.cuartos} className="h-[1350px] w-[1080px]">
-          <SlideCuartos metadata={metadata} stats={stats} theme={theme} />
+        <div
+          ref={exportRefs.cuartos}
+          style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
+        >
+          <SlideCuartos
+            metadata={metadata}
+            stats={stats}
+            theme={theme}
+            format={format}
+          />
         </div>
       </div>
     </section>

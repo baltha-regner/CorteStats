@@ -1,4 +1,9 @@
-import type { MatchMetadata, MatchStats, ThemeMode } from '../../types';
+import type {
+  ExportFormat,
+  MatchMetadata,
+  MatchStats,
+  ThemeMode,
+} from '../../types';
 import { SlideFrame } from './SlideFrame';
 import { getSlidePalette, type SlidePalette } from './slideTheme';
 
@@ -6,6 +11,7 @@ interface SlideResumenProps {
   metadata: MatchMetadata;
   stats: MatchStats;
   theme: ThemeMode;
+  format: ExportFormat;
 }
 
 interface KpiRowProps {
@@ -37,29 +43,29 @@ function KpiRow({
 
   return (
     <div
-      className="py-[17px]"
+      className="py-[11px]"
       style={{
         borderBottom: isLast ? 'none' : `1px solid ${palette.borderLight}`,
       }}
     >
-      <div className="mb-[10px] grid grid-cols-[120px_1fr_120px] items-baseline gap-[16px]">
+      <div className="mb-[8px] grid grid-cols-[110px_1fr_110px] items-baseline gap-[14px]">
         <div
-          className="text-left text-[34px] font-bold leading-none tabular-nums-mono"
+          className="text-left text-[30px] font-bold leading-none tabular-nums-mono"
           style={{ color: palette.textPrimary }}
         >
           {displayA ?? valueA}
         </div>
-        <div className="flex flex-col items-center gap-[5px] text-center">
-          <div className="flex items-center gap-[10px]">
+        <div className="flex flex-col items-center gap-[3px] text-center">
+          <div className="flex items-center gap-[8px]">
             <span
-              className="text-[18px] font-bold uppercase tracking-[0.06em]"
+              className="text-[17px] font-bold uppercase tracking-[0.06em]"
               style={{ color: palette.textPrimary }}
             >
               {label}
             </span>
             {accentBadge && (
               <span
-                className="px-[8px] py-[2px] text-[11px] font-bold tracking-[0.1em] tabular-nums-mono"
+                className="px-[7px] py-[2px] text-[10px] font-bold tracking-[0.1em] tabular-nums-mono"
                 style={{
                   backgroundColor: accentBadge.color,
                   color: accentBadge.textColor,
@@ -70,14 +76,14 @@ function KpiRow({
             )}
           </div>
           <span
-            className="text-[11px] font-medium tracking-[0.16em] tabular-nums-mono"
+            className="text-[10px] font-medium tracking-[0.15em] tabular-nums-mono"
             style={{ color: palette.textMuted }}
           >
             {tag}
           </span>
         </div>
         <div
-          className="text-right text-[34px] font-bold leading-none tabular-nums-mono"
+          className="text-right text-[30px] font-bold leading-none tabular-nums-mono"
           style={{ color: palette.textPrimary }}
         >
           {displayB ?? valueB}
@@ -86,7 +92,7 @@ function KpiRow({
 
       {/* Split comparative bar */}
       <div
-        className="flex h-[10px] w-full overflow-hidden"
+        className="flex h-[9px] w-full overflow-hidden"
         style={{ backgroundColor: palette.trackBg }}
       >
         <div
@@ -106,8 +112,14 @@ function KpiRow({
   );
 }
 
-export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
+export function SlideResumen({
+  metadata,
+  stats,
+  theme,
+  format,
+}: SlideResumenProps) {
   const palette = getSlidePalette(theme);
+  const isStory = format === 'ig-story';
   const { teamA, teamB } = stats;
   const displayScoreA = metadata.manualScoreOverride
     ? metadata.scoreA
@@ -126,14 +138,15 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
       matchDate={metadata.matchDate}
       footerHandle={metadata.footerHandle}
       theme={theme}
+      format={format}
     >
       {/* Title Block */}
-      <div className="mb-[26px]">
-        <div className="mb-[6px] text-[13px] font-semibold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
+      <div className="mb-[14px]">
+        <div className="mb-[4px] text-[12px] font-semibold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
           ANÁLISIS POST-PARTIDO // REPORTE TÉCNICO
         </div>
         <h1
-          className="text-[48px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
+          className="text-[44px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
           style={{ color: palette.textPrimary }}
         >
           Resumen del Partido
@@ -142,39 +155,39 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
 
       {/* Main Scoreboard Card */}
       <section
-        className="mb-[28px] border-2"
+        className="mb-[16px] border-2"
         style={{
           borderColor: palette.borderStrong,
           backgroundColor: palette.cardBg,
         }}
       >
-        <div className="grid grid-cols-[1fr_140px_1fr] items-stretch">
+        <div className="grid grid-cols-[1fr_132px_1fr] items-stretch">
           {/* Team A */}
-          <div className="relative flex flex-col items-center justify-between px-[28px] py-[28px]">
-            <div className="absolute left-0 right-0 top-0 h-[8px] bg-[#38BDF8]" />
-            <div className="mb-[12px] flex items-center gap-[8px]">
+          <div className="relative flex min-w-0 flex-col items-center justify-between px-[20px] py-[20px]">
+            <div className="absolute left-0 right-0 top-0 h-[7px] bg-[#38BDF8]" />
+            <div className="mb-[8px] flex items-center gap-[8px]">
               <span className="h-[8px] w-[8px] bg-[#38BDF8]" />
               <span
-                className="text-[13px] font-bold tracking-[0.18em] tabular-nums-mono"
+                className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
                 style={{ color: palette.textSecondary }}
               >
                 LOCAL · EQUIPO A
               </span>
             </div>
             <h2
-              className="mb-[14px] text-center text-[30px] font-extrabold uppercase leading-[1.1] tracking-[-0.01em]"
+              className="mb-[10px] line-clamp-2 text-center text-[26px] font-extrabold uppercase leading-[1.08] tracking-[-0.01em]"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamAName}
             </h2>
             <div
-              className="text-[96px] font-bold leading-none tabular-nums-mono"
+              className="text-[82px] font-bold leading-none tabular-nums-mono"
               style={{ color: palette.textPrimary }}
             >
               {displayScoreA}
             </div>
             <div
-              className="mt-[14px] border-t pt-[10px] text-center text-[13px] font-semibold tracking-[0.1em] tabular-nums-mono"
+              className="mt-[10px] border-t pt-[8px] text-center text-[12px] font-semibold tracking-[0.1em] tabular-nums-mono"
               style={{
                 borderColor: palette.borderLight,
                 color: palette.textSecondary,
@@ -186,14 +199,14 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
 
           {/* Center Final Divider */}
           <div
-            className="flex flex-col items-center justify-center border-x-[1.5px] px-[10px] py-[20px]"
+            className="flex flex-col items-center justify-center border-x-[1.5px] px-[8px] py-[16px]"
             style={{
               borderColor: palette.borderMedium,
               backgroundColor: palette.subCardBg,
             }}
           >
             <div
-              className="border-[1.5px] px-[12px] py-[6px] text-center text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
+              className="border-[1.5px] px-[10px] py-[5px] text-center text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
               style={{
                 borderColor: palette.borderStrong,
                 backgroundColor: palette.badgeBg,
@@ -203,7 +216,7 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
               FINAL
             </div>
             <div
-              className="my-[14px] h-[2px] w-[32px]"
+              className="my-[12px] h-[2px] w-[28px]"
               style={{ backgroundColor: palette.borderMedium }}
             />
             <div
@@ -213,7 +226,7 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
               4×15&apos;
             </div>
             <div
-              className="mt-[8px] text-center text-[11px] font-medium tracking-[0.12em] tabular-nums-mono"
+              className="mt-[6px] text-center text-[11px] font-medium tracking-[0.12em] tabular-nums-mono"
               style={{ color: palette.textMuted }}
             >
               VS
@@ -221,11 +234,11 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
           </div>
 
           {/* Team B */}
-          <div className="relative flex flex-col items-center justify-between px-[28px] py-[28px]">
-            <div className="absolute left-0 right-0 top-0 h-[8px] bg-[#EF4444]" />
-            <div className="mb-[12px] flex items-center gap-[8px]">
+          <div className="relative flex min-w-0 flex-col items-center justify-between px-[20px] py-[20px]">
+            <div className="absolute left-0 right-0 top-0 h-[7px] bg-[#EF4444]" />
+            <div className="mb-[8px] flex items-center gap-[8px]">
               <span
-                className="text-[13px] font-bold tracking-[0.18em] tabular-nums-mono"
+                className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
                 style={{ color: palette.textSecondary }}
               >
                 VISITANTE · EQUIPO B
@@ -233,19 +246,19 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
               <span className="h-[8px] w-[8px] bg-[#EF4444]" />
             </div>
             <h2
-              className="mb-[14px] text-center text-[30px] font-extrabold uppercase leading-[1.1] tracking-[-0.01em]"
+              className="mb-[10px] line-clamp-2 text-center text-[26px] font-extrabold uppercase leading-[1.08] tracking-[-0.01em]"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamBName}
             </h2>
             <div
-              className="text-[96px] font-bold leading-none tabular-nums-mono"
+              className="text-[82px] font-bold leading-none tabular-nums-mono"
               style={{ color: palette.textPrimary }}
             >
               {displayScoreB}
             </div>
             <div
-              className="mt-[14px] border-t pt-[10px] text-center text-[13px] font-semibold tracking-[0.1em] tabular-nums-mono"
+              className="mt-[10px] border-t pt-[8px] text-center text-[12px] font-semibold tracking-[0.1em] tabular-nums-mono"
               style={{
                 borderColor: palette.borderLight,
                 color: palette.textSecondary,
@@ -259,27 +272,27 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
 
       {/* Goals by Quarter Table */}
       <section
-        className="mb-[28px] border-[1.5px]"
+        className="mb-[16px] border-[1.5px]"
         style={{
           borderColor: palette.borderMedium,
           backgroundColor: palette.cardBg,
         }}
       >
         <div
-          className="flex items-center justify-between border-b px-[24px] py-[10px]"
+          className="flex items-center justify-between border-b px-[22px] py-[8px]"
           style={{
             borderColor: palette.borderMedium,
             backgroundColor: palette.subCardBg,
           }}
         >
           <span
-            className="text-[13px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             GOLES POR CUARTO
           </span>
           <span
-            className="text-[12px] font-medium tracking-[0.14em] tabular-nums-mono"
+            className="text-[11px] font-medium tracking-[0.14em] tabular-nums-mono"
             style={{ color: palette.textMuted }}
           >
             PARCIALES 15 MIN
@@ -289,19 +302,19 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
         <table className="w-full border-collapse text-center tabular-nums-mono">
           <thead>
             <tr
-              className="border-b text-[13px] font-bold tracking-[0.12em]"
+              className="border-b text-[12px] font-bold tracking-[0.12em]"
               style={{
                 borderColor: palette.borderLight,
                 color: palette.textSecondary,
               }}
             >
-              <th className="py-[12px] pl-[24px] text-left">EQUIPO</th>
-              <th className="w-[100px] py-[12px]">Q1</th>
-              <th className="w-[100px] py-[12px]">Q2</th>
-              <th className="w-[100px] py-[12px]">Q3</th>
-              <th className="w-[100px] py-[12px]">Q4</th>
+              <th className="py-[9px] pl-[22px] text-left">EQUIPO</th>
+              <th className="w-[96px] py-[9px]">Q1</th>
+              <th className="w-[96px] py-[9px]">Q2</th>
+              <th className="w-[96px] py-[9px]">Q3</th>
+              <th className="w-[96px] py-[9px]">Q4</th>
               <th
-                className="w-[110px] border-l py-[12px]"
+                className="w-[104px] border-l py-[9px]"
                 style={{
                   borderColor: palette.borderLight,
                   backgroundColor: palette.subCardBg,
@@ -314,23 +327,23 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
           </thead>
           <tbody>
             <tr
-              className="border-b text-[24px] font-bold"
+              className="border-b text-[22px] font-bold"
               style={{
                 borderColor: palette.borderLight,
                 color: palette.textPrimary,
               }}
             >
-              <td className="py-[14px] pl-[24px] text-left font-sans text-[19px] font-bold uppercase tracking-[0.02em]">
-                <span className="mr-[10px] inline-block h-[14px] w-[4px] bg-[#38BDF8] align-middle" />
+              <td className="truncate py-[10px] pl-[22px] text-left font-sans text-[18px] font-bold uppercase tracking-[0.02em]">
+                <span className="mr-[10px] inline-block h-[13px] w-[4px] bg-[#38BDF8] align-middle" />
                 {metadata.teamAName}
               </td>
               {teamA.goalsByQuarter.map((g, i) => (
-                <td key={i} className="py-[14px]">
+                <td key={i} className="py-[10px]">
                   {g}
                 </td>
               ))}
               <td
-                className="border-l py-[14px]"
+                className="border-l py-[10px]"
                 style={{
                   borderColor: palette.borderLight,
                   backgroundColor: palette.teamATotalBg,
@@ -341,20 +354,20 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
               </td>
             </tr>
             <tr
-              className="text-[24px] font-bold"
+              className="text-[22px] font-bold"
               style={{ color: palette.textPrimary }}
             >
-              <td className="py-[14px] pl-[24px] text-left font-sans text-[19px] font-bold uppercase tracking-[0.02em]">
-                <span className="mr-[10px] inline-block h-[14px] w-[4px] bg-[#EF4444] align-middle" />
+              <td className="truncate py-[10px] pl-[22px] text-left font-sans text-[18px] font-bold uppercase tracking-[0.02em]">
+                <span className="mr-[10px] inline-block h-[13px] w-[4px] bg-[#EF4444] align-middle" />
                 {metadata.teamBName}
               </td>
               {teamB.goalsByQuarter.map((g, i) => (
-                <td key={i} className="py-[14px]">
+                <td key={i} className="py-[10px]">
                   {g}
                 </td>
               ))}
               <td
-                className="border-l py-[14px]"
+                className="border-l py-[10px]"
                 style={{
                   borderColor: palette.borderLight,
                   backgroundColor: palette.teamBTotalBg,
@@ -370,18 +383,20 @@ export function SlideResumen({ metadata, stats, theme }: SlideResumenProps) {
 
       {/* Comparative KPI Table */}
       <section
-        className="flex-1 border-[1.5px] px-[28px] py-[18px]"
+        className={`flex flex-col border-[1.5px] px-[24px] py-[14px] ${
+          isStory ? 'justify-between py-[20px]' : 'flex-1 justify-evenly'
+        }`}
         style={{
           borderColor: palette.borderMedium,
           backgroundColor: palette.cardBg,
         }}
       >
         <div
-          className="mb-[6px] flex items-center justify-between border-b-[1.5px] pb-[12px]"
+          className="mb-[4px] flex items-center justify-between border-b-[1.5px] pb-[10px]"
           style={{ borderColor: palette.borderStrong }}
         >
           <span
-            className="text-[13px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             COMPARATIVA DE KPIs CLAVE

@@ -1,4 +1,9 @@
-import type { MatchMetadata, MatchStats, ThemeMode } from '../../types';
+import type {
+  ExportFormat,
+  MatchMetadata,
+  MatchStats,
+  ThemeMode,
+} from '../../types';
 import { SlideFrame } from './SlideFrame';
 import { getSlidePalette } from './slideTheme';
 
@@ -6,12 +11,18 @@ interface SlideCuartosProps {
   metadata: MatchMetadata;
   stats: MatchStats;
   theme: ThemeMode;
+  format: ExportFormat;
 }
 
 const QUARTER_LABELS = ['Q1', 'Q2', 'Q3', 'Q4'] as const;
 const QUARTER_RANGES = ["00'-15'", "15'-30'", "30'-45'", "45'-60'"] as const;
 
-export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
+export function SlideCuartos({
+  metadata,
+  stats,
+  theme,
+  format,
+}: SlideCuartosProps) {
   const palette = getSlidePalette(theme);
   const { teamA, teamB, peakQuarter } = stats;
   const isEntriesMode = metadata.quartersMetric === 'entries';
@@ -33,11 +44,11 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
 
   // SVG Chart dimensions
   const chartWidth = 860;
-  const chartHeight = 400;
+  const chartHeight = 360;
   const padLeft = 58;
   const padRight = 24;
-  const padTop = 38;
-  const padBottom = 64;
+  const padTop = 36;
+  const padBottom = 60;
   const plotW = chartWidth - padLeft - padRight;
   const plotH = chartHeight - padTop - padBottom;
 
@@ -57,20 +68,21 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
       matchDate={metadata.matchDate}
       footerHandle={metadata.footerHandle}
       theme={theme}
+      format={format}
     >
       {/* Header Title */}
-      <div className="mb-[24px]">
-        <div className="mb-[6px] text-[13px] font-semibold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
+      <div className="mb-[14px]">
+        <div className="mb-[4px] text-[12px] font-semibold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
           INTENSIDAD Y MOMENTUM // EVOLUCIÓN TEMPORAL
         </div>
         <h1
-          className="text-[48px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
+          className="text-[44px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
           style={{ color: palette.textPrimary }}
         >
           Ritmo por Cuartos
         </h1>
         <p
-          className="mt-[8px] text-[16px] font-semibold tracking-[0.1em] tabular-nums-mono"
+          className="mt-[6px] text-[14px] font-semibold tracking-[0.1em] tabular-nums-mono"
           style={{ color: palette.textSecondary }}
         >
           {metricLabel} · COMPARATIVA Q1, Q2, Q3 Y Q4
@@ -79,32 +91,32 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
 
       {/* Legend + Peak Quarter Pill */}
       <div
-        className="mb-[20px] flex items-center justify-between border-[1.5px] px-[22px] py-[14px]"
+        className="mb-[14px] flex items-center justify-between border-[1.5px] px-[20px] py-[11px]"
         style={{
           borderColor: palette.borderMedium,
           backgroundColor: palette.cardBg,
         }}
       >
-        <div className="flex items-center gap-[26px]">
-          <div className="flex items-center gap-[10px]">
+        <div className="flex min-w-0 items-center gap-[22px]">
+          <div className="flex min-w-0 items-center gap-[9px]">
             <span
-              className="inline-block h-[14px] w-[14px] border bg-[#38BDF8]"
+              className="inline-block h-[13px] w-[13px] shrink-0 border bg-[#38BDF8]"
               style={{ borderColor: palette.barStroke }}
             />
             <span
-              className="text-[16px] font-bold uppercase tracking-[0.04em]"
+              className="truncate text-[15px] font-bold uppercase tracking-[0.04em]"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamAName}
             </span>
           </div>
-          <div className="flex items-center gap-[10px]">
+          <div className="flex min-w-0 items-center gap-[9px]">
             <span
-              className="inline-block h-[14px] w-[14px] border bg-[#EF4444]"
+              className="inline-block h-[13px] w-[13px] shrink-0 border bg-[#EF4444]"
               style={{ borderColor: palette.barStroke }}
             />
             <span
-              className="text-[16px] font-bold uppercase tracking-[0.04em]"
+              className="truncate text-[15px] font-bold uppercase tracking-[0.04em]"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamBName}
@@ -113,7 +125,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
         </div>
 
         <div
-          className="flex items-center gap-[8px] border-[1.5px] bg-[#22C55E] px-[14px] py-[6px] text-[13px] font-bold tracking-[0.12em] text-[#0A192F] tabular-nums-mono"
+          className="ml-[12px] flex shrink-0 items-center gap-[8px] border-[1.5px] bg-[#22C55E] px-[12px] py-[5px] text-[12px] font-bold tracking-[0.12em] text-[#0A192F] tabular-nums-mono"
           style={{ borderColor: palette.barStroke }}
         >
           <span>▲</span>
@@ -123,21 +135,21 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
 
       {/* Main Grouped Bar Chart (Architectural SVG) */}
       <section
-        className="mb-[26px] border-2 px-[22px] py-[22px]"
+        className="mb-[16px] border-2 px-[20px] py-[16px]"
         style={{
           borderColor: palette.borderStrong,
           backgroundColor: palette.cardBg,
         }}
       >
-        <div className="mb-[10px] flex items-center justify-between">
+        <div className="mb-[8px] flex items-center justify-between">
           <span
-            className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textSecondary }}
           >
             GRÁFICO DE BARRAS · {metricLabel}
           </span>
           <span
-            className="text-[12px] font-semibold tracking-[0.12em] tabular-nums-mono"
+            className="text-[11px] font-semibold tracking-[0.12em] tabular-nums-mono"
             style={{ color: palette.textMuted }}
           >
             ESCALA 0 – {chartMax}
@@ -258,7 +270,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
                 {/* Quarter X-axis Label */}
                 <text
                   x={cx}
-                  y={padTop + plotH + 30}
+                  y={padTop + plotH + 28}
                   textAnchor="middle"
                   fill={palette.textPrimary}
                   fontSize="20"
@@ -269,7 +281,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
                 </text>
                 <text
                   x={cx}
-                  y={padTop + plotH + 50}
+                  y={padTop + plotH + 47}
                   textAnchor="middle"
                   fill={palette.textSecondary}
                   fontSize="12"
@@ -285,7 +297,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
       </section>
 
       {/* 4 Quarter Breakdown Cards */}
-      <section className="grid grid-cols-4 gap-[16px]">
+      <section className="grid grid-cols-4 gap-[14px]">
         {QUARTER_LABELS.map((qLabel, idx) => {
           const vA = seriesA[idx];
           const vB = seriesB[idx];
@@ -310,7 +322,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
           return (
             <div
               key={qLabel}
-              className="flex flex-col justify-between p-[18px]"
+              className="flex flex-col justify-between p-[16px]"
               style={{
                 backgroundColor: palette.cardBg,
                 borderStyle: 'solid',
@@ -320,11 +332,11 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
             >
               <div>
                 <div
-                  className="mb-[12px] flex items-center justify-between border-b pb-[8px]"
+                  className="mb-[10px] flex items-center justify-between border-b pb-[7px]"
                   style={{ borderColor: palette.borderLight }}
                 >
                   <span
-                    className="text-[22px] font-extrabold tabular-nums-mono"
+                    className="text-[20px] font-extrabold tabular-nums-mono"
                     style={{ color: palette.textPrimary }}
                   >
                     {qLabel}
@@ -339,7 +351,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
 
                 {/* Primary Delta */}
                 <div
-                  className="mb-[14px] px-[8px] py-[5px] text-center text-[12px] font-bold tracking-[0.1em] tabular-nums-mono"
+                  className="mb-[11px] px-[8px] py-[4px] text-center text-[11px] font-bold tracking-[0.1em] tabular-nums-mono"
                   style={{
                     backgroundColor: deltaBadge.bg,
                     color: deltaBadge.color,
@@ -349,7 +361,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
                 </div>
 
                 {/* Mini Stat Matrix */}
-                <div className="space-y-[8px] text-[13px] tabular-nums-mono">
+                <div className="space-y-[7px] text-[13px] tabular-nums-mono">
                   <div className="flex items-center justify-between">
                     <span
                       className="font-semibold"
@@ -361,7 +373,8 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
                       className="font-bold"
                       style={{ color: palette.textPrimary }}
                     >
-                      {teamA.entriesByQuarter[idx]} - {teamB.entriesByQuarter[idx]}
+                      {teamA.entriesByQuarter[idx]} -{' '}
+                      {teamB.entriesByQuarter[idx]}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -375,7 +388,8 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
                       className="font-bold"
                       style={{ color: palette.textPrimary }}
                     >
-                      {teamA.actionsByQuarter[idx]} - {teamB.actionsByQuarter[idx]}
+                      {teamA.actionsByQuarter[idx]} -{' '}
+                      {teamB.actionsByQuarter[idx]}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
@@ -410,7 +424,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
               </div>
 
               <div
-                className="mt-[14px] flex items-center justify-between border-t pt-[10px] text-[11px] font-bold tracking-[0.1em] tabular-nums-mono"
+                className="mt-[12px] flex items-center justify-between border-t pt-[8px] text-[11px] font-bold tracking-[0.1em] tabular-nums-mono"
                 style={{ borderColor: palette.borderLight }}
               >
                 <span style={{ color: palette.textSecondary }}>GOLES</span>
@@ -425,7 +439,7 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
 
       {/* Bottom Total Actions Summary Bar */}
       <section
-        className="mt-[22px] flex items-center justify-between border-[1.5px] px-[24px] py-[16px]"
+        className="mt-[16px] flex items-center justify-between border-[1.5px] px-[20px] py-[13px]"
         style={{
           borderColor: palette.borderMedium,
           backgroundColor: palette.cardBg,
@@ -437,13 +451,13 @@ export function SlideCuartos({ metadata, stats, theme }: SlideCuartosProps) {
             style={{ backgroundColor: palette.textPrimary }}
           />
           <span
-            className="text-[13px] font-bold tracking-[0.14em] tabular-nums-mono"
+            className="text-[12px] font-bold tracking-[0.14em] tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             VOLUMEN TOTAL DE ACCIONES OFENSIVAS
           </span>
         </div>
-        <div className="flex items-center gap-[24px] text-[22px] font-bold tabular-nums-mono">
+        <div className="flex items-center gap-[22px] text-[21px] font-bold tabular-nums-mono">
           <span style={{ color: palette.textPrimary }}>
             <span className="mr-[8px] inline-block h-[12px] w-[12px] bg-[#38BDF8]" />
             {teamA.actionsByQuarter.reduce((a, b) => a + b, 0)}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ThemeMode } from '../../types';
+import { FORMAT_SPECS, type ExportFormat, type ThemeMode } from '../../types';
 import { getSlidePalette } from './slideTheme';
 
 interface SlideFrameProps {
@@ -8,6 +8,7 @@ interface SlideFrameProps {
   matchDate: string;
   footerHandle: string;
   theme: ThemeMode;
+  format: ExportFormat;
   children: ReactNode;
 }
 
@@ -32,9 +33,12 @@ export function SlideFrame({
   matchDate,
   footerHandle,
   theme,
+  format,
   children,
 }: SlideFrameProps) {
   const palette = getSlidePalette(theme);
+  const spec = FORMAT_SPECS[format];
+  const isStory = format === 'ig-story';
   const headerMeta = [tournament.trim(), matchDate.trim()]
     .filter(Boolean)
     .join(' · ')
@@ -42,8 +46,11 @@ export function SlideFrame({
 
   return (
     <div
-      className={`${palette.gridClass} relative flex h-[1350px] w-[1080px] shrink-0 select-none flex-col overflow-hidden p-[48px]`}
+      className={`${palette.gridClass} relative flex shrink-0 select-none flex-col overflow-hidden`}
       style={{
+        width: `${spec.width}px`,
+        height: `${spec.height}px`,
+        padding: spec.outerPadding,
         fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
         backgroundColor: palette.exportBg,
         color: palette.textPrimary,
@@ -51,17 +58,28 @@ export function SlideFrame({
     >
       {/* Subtle outer registration marks */}
       <div
-        className="pointer-events-none absolute top-[22px] left-[48px] right-[48px] flex items-center justify-between text-[11px] font-medium tracking-[0.22em] tabular-nums-mono"
-        style={{ color: palette.textMuted }}
+        className="pointer-events-none absolute flex items-center justify-between text-[11px] font-medium tracking-[0.22em] tabular-nums-mono"
+        style={{
+          top: isStory ? '132px' : '12px',
+          left: `${spec.safeSidePx ?? 40}px`,
+          right: `${spec.safeSidePx ?? 40}px`,
+          color: palette.textMuted,
+        }}
       >
-        <span>FMT 4:5 // 1080×1350PX</span>
-        <span>CORTESTATS BLUEPRINT v1.0</span>
+        <span>{spec.frameTag}</span>
+        <span>CORTESTATS BLUEPRINT v1.1</span>
       </div>
 
       {/* Main technical frame */}
       <div
-        className="relative flex flex-1 flex-col border-[1.5px] bg-transparent px-[36px] py-[30px]"
-        style={{ borderColor: palette.borderMedium }}
+        className="relative flex min-h-0 flex-1 flex-col border-[1.5px] bg-transparent"
+        style={{
+          borderColor: palette.borderMedium,
+          paddingLeft: `${spec.innerPadX}px`,
+          paddingRight: `${spec.innerPadX}px`,
+          paddingTop: `${spec.innerPadY}px`,
+          paddingBottom: `${spec.innerPadY}px`,
+        }}
       >
         {/* Corner crosshairs */}
         <Crosshair
@@ -83,23 +101,23 @@ export function SlideFrame({
 
         {/* Top Bar */}
         <header
-          className="mb-[26px] flex items-center justify-between border-b-[1.5px] pb-[18px]"
+          className="mb-[18px] flex shrink-0 items-center justify-between border-b-[1.5px] pb-[14px]"
           style={{ borderColor: palette.borderStrong }}
         >
-          <div className="flex items-center gap-[12px]">
+          <div className="flex min-w-0 items-center gap-[12px]">
             <span
-              className="inline-block h-[10px] w-[10px] bg-[#38BDF8]"
+              className="inline-block h-[10px] w-[10px] shrink-0 bg-[#38BDF8]"
               style={{ boxShadow: `0 0 0 2px ${palette.borderStrong}` }}
             />
             <span
-              className="text-[16px] font-semibold tracking-[0.14em] tabular-nums-mono"
+              className="truncate text-[15px] font-semibold tracking-[0.14em] tabular-nums-mono"
               style={{ color: palette.textPrimary }}
             >
               {headerMeta || 'TORNEO OFICIAL · PARTIDO'}
             </span>
           </div>
           <div
-            className="border-[1.5px] px-[16px] py-[6px] text-[14px] font-bold tracking-[0.14em] tabular-nums-mono"
+            className="ml-[12px] shrink-0 border-[1.5px] px-[14px] py-[5px] text-[13px] font-bold tracking-[0.14em] tabular-nums-mono"
             style={{
               borderColor: palette.borderStrong,
               backgroundColor: palette.badgeBg,
@@ -110,16 +128,22 @@ export function SlideFrame({
           </div>
         </header>
 
-        {/* Body Content */}
-        <main className="flex flex-1 flex-col justify-between">{children}</main>
+        {/* Body Content (guaranteed min-h-0 so footer is never clipped) */}
+        <main
+          className={`flex min-h-0 flex-1 flex-col ${
+            isStory ? 'justify-evenly' : 'justify-between'
+          }`}
+        >
+          {children}
+        </main>
 
         {/* Bottom Footer Bar */}
         <footer
-          className="mt-[26px] flex items-center justify-between border-t-[1.5px] pt-[18px]"
+          className="mt-[18px] flex shrink-0 items-center justify-between border-t-[1.5px] pt-[14px]"
           style={{ borderColor: palette.borderMedium }}
         >
           <span
-            className="text-[17px] font-bold tracking-[0.06em] tabular-nums-mono"
+            className="text-[16px] font-bold tracking-[0.06em] tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             {footerHandle.trim() || '@corte.tactico'}
@@ -127,9 +151,9 @@ export function SlideFrame({
 
           {/* Minimalist ruler ticks */}
           <svg
-            width="240"
+            width="220"
             height="14"
-            viewBox="0 0 240 14"
+            viewBox="0 0 220 14"
             fill="none"
             aria-hidden="true"
             className="opacity-50"
@@ -137,12 +161,12 @@ export function SlideFrame({
             <line
               x1="0"
               y1="12"
-              x2="240"
+              x2="220"
               y2="12"
               stroke={palette.textPrimary}
               strokeWidth="1"
             />
-            {Array.from({ length: 25 }).map((_, idx) => {
+            {Array.from({ length: 23 }).map((_, idx) => {
               const x = idx * 10;
               const isMajor = idx % 5 === 0;
               return (
@@ -160,13 +184,28 @@ export function SlideFrame({
           </svg>
 
           <span
-            className="text-[14px] font-semibold tracking-[0.16em] tabular-nums-mono"
+            className="text-[13px] font-semibold tracking-[0.14em] tabular-nums-mono"
             style={{ color: palette.textSecondary }}
           >
-            CORTESTATS // HOCKEY 4:5
+            {spec.footerTag}
           </span>
         </footer>
       </div>
+
+      {/* Story bottom safe zone subtle hint line */}
+      {isStory && (
+        <div
+          className="pointer-events-none absolute flex items-center justify-center text-[10px] font-semibold tracking-[0.22em] tabular-nums-mono"
+          style={{
+            bottom: '132px',
+            left: '44px',
+            right: '44px',
+            color: palette.textMuted,
+          }}
+        >
+          <span>▲ ÁREA SEGURA · HISTORIAS 9:16 ▲</span>
+        </div>
+      )}
     </div>
   );
 }

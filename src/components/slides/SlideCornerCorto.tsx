@@ -1,4 +1,9 @@
-import type { MatchMetadata, MatchStats, ThemeMode } from '../../types';
+import type {
+  ExportFormat,
+  MatchMetadata,
+  MatchStats,
+  ThemeMode,
+} from '../../types';
 import { SlideFrame } from './SlideFrame';
 import { getSlidePalette, type SlidePalette } from './slideTheme';
 
@@ -6,6 +11,7 @@ interface SlideCornerCortoProps {
   metadata: MatchMetadata;
   stats: MatchStats;
   theme: ThemeMode;
+  format: ExportFormat;
 }
 
 interface RadialGaugeProps {
@@ -16,14 +22,14 @@ interface RadialGaugeProps {
 
 function RadialGauge({ percentage, accentColor, palette }: RadialGaugeProps) {
   const clamped = Math.max(0, Math.min(100, percentage));
-  const size = 152;
-  const strokeWidth = 14;
+  const size = 132;
+  const strokeWidth = 13;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (clamped / 100) * circumference;
 
   return (
-    <div className="relative flex h-[152px] w-[152px] shrink-0 items-center justify-center">
+    <div className="relative flex h-[132px] w-[132px] shrink-0 items-center justify-center">
       <svg
         width={size}
         height={size}
@@ -54,7 +60,7 @@ function RadialGauge({ percentage, accentColor, palette }: RadialGaugeProps) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span
-          className="text-[36px] font-bold leading-none tabular-nums-mono"
+          className="text-[31px] font-bold leading-none tabular-nums-mono"
           style={{ color: palette.textPrimary }}
         >
           {clamped}%
@@ -87,7 +93,7 @@ function PcBreakdownBlocks({
   if (total === 0) {
     return (
       <div
-        className="border border-dashed px-[12px] py-[10px] text-center text-[12px] font-semibold tracking-[0.12em] tabular-nums-mono"
+        className="border border-dashed px-[12px] py-[9px] text-center text-[11px] font-semibold tracking-[0.12em] tabular-nums-mono"
         style={{
           borderColor: palette.borderMedium,
           color: palette.textMuted,
@@ -100,13 +106,13 @@ function PcBreakdownBlocks({
 
   return (
     <div>
-      <div className="flex flex-wrap gap-[8px]">
+      <div className="flex flex-wrap gap-[7px]">
         {Array.from({ length: displaySlots }).map((_, idx) => {
           const isConverted = idx < converted;
           return (
             <div
               key={idx}
-              className="flex h-[26px] w-[26px] items-center justify-center border-[1.5px] text-[11px] font-bold tabular-nums-mono"
+              className="flex h-[24px] w-[24px] items-center justify-center border-[1.5px] text-[10px] font-bold tabular-nums-mono"
               style={{
                 backgroundColor: isConverted ? '#22C55E' : palette.pcMissedBg,
                 borderColor: isConverted
@@ -121,7 +127,7 @@ function PcBreakdownBlocks({
         })}
         {overflow > 0 && (
           <div
-            className="flex h-[26px] items-center border px-[8px] text-[11px] font-bold tabular-nums-mono"
+            className="flex h-[24px] items-center border px-[7px] text-[10px] font-bold tabular-nums-mono"
             style={{
               borderColor: palette.borderMedium,
               backgroundColor: palette.pcMissedBg,
@@ -133,19 +139,19 @@ function PcBreakdownBlocks({
         )}
       </div>
       <div
-        className="mt-[10px] flex items-center gap-[16px] text-[11px] font-semibold tracking-[0.1em] tabular-nums-mono"
+        className="mt-[9px] flex items-center gap-[14px] text-[10px] font-semibold tracking-[0.1em] tabular-nums-mono"
         style={{ color: palette.textSecondary }}
       >
         <span className="flex items-center gap-[6px]">
           <span
-            className="inline-block h-[10px] w-[10px] border bg-[#22C55E]"
+            className="inline-block h-[9px] w-[9px] border bg-[#22C55E]"
             style={{ borderColor: palette.borderStrong }}
           />
           CONVERTIDO ({converted})
         </span>
         <span className="flex items-center gap-[6px]">
           <span
-            className="inline-block h-[10px] w-[10px] border"
+            className="inline-block h-[9px] w-[9px] border"
             style={{
               borderColor: palette.pcMissedBorder,
               backgroundColor: palette.pcMissedBg,
@@ -162,6 +168,7 @@ export function SlideCornerCorto({
   metadata,
   stats,
   theme,
+  format,
 }: SlideCornerCortoProps) {
   const palette = getSlidePalette(theme);
   const { teamA, teamB } = stats;
@@ -174,12 +181,12 @@ export function SlideCornerCorto({
     entryDiff === 0
       ? 'PARIDAD EN ÁREA'
       : entryDiff > 0
-        ? `+${entryDiff} INGRESOS · ${metadata.teamAName}`
-        : `+${Math.abs(entryDiff)} INGRESOS · ${metadata.teamBName}`;
+        ? `+${entryDiff} ING. · ${metadata.teamAName}`
+        : `+${Math.abs(entryDiff)} ING. · ${metadata.teamBName}`;
 
   const pcDiffText =
     effDiff === 0
-      ? 'MISMA EFECTIVIDAD CC'
+      ? 'MISMA EFECTIVIDAD'
       : effDiff > 0
         ? `+${effDiff}% CC · ${metadata.teamAName}`
         : `+${Math.abs(effDiff)}% CC · ${metadata.teamBName}`;
@@ -191,20 +198,21 @@ export function SlideCornerCorto({
       matchDate={metadata.matchDate}
       footerHandle={metadata.footerHandle}
       theme={theme}
+      format={format}
     >
       {/* Header Title */}
-      <div className="mb-[26px]">
-        <div className="mb-[6px] text-[13px] font-semibold tracking-[0.2em] text-[#22C55E] tabular-nums-mono">
+      <div className="mb-[14px]">
+        <div className="mb-[4px] text-[12px] font-semibold tracking-[0.2em] text-[#22C55E] tabular-nums-mono">
           EFECTIVIDAD OFENSIVA // JUGADA FIJA
         </div>
         <h1
-          className="text-[48px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
+          className="text-[44px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
           style={{ color: palette.textPrimary }}
         >
           Áreas y Córner Corto
         </h1>
         <p
-          className="mt-[8px] text-[16px] font-semibold tracking-[0.1em] tabular-nums-mono"
+          className="mt-[6px] text-[14px] font-semibold tracking-[0.1em] tabular-nums-mono"
           style={{ color: palette.textSecondary }}
         >
           PRESIÓN EN EL CÍRCULO Y CONVERSIÓN DE CÓRNERS CORTOS
@@ -213,93 +221,93 @@ export function SlideCornerCorto({
 
       {/* Striking Circle SVG Schematic + Flanking Team Panels */}
       <section
-        className="mb-[28px] border-2 p-[24px]"
+        className="mb-[16px] border-2 p-[18px]"
         style={{
           borderColor: palette.borderStrong,
           backgroundColor: palette.cardBg,
         }}
       >
         <div
-          className="mb-[16px] flex items-center justify-between border-b pb-[10px]"
+          className="mb-[12px] flex items-center justify-between border-b pb-[8px]"
           style={{ borderColor: palette.borderLight }}
         >
           <span
-            className="text-[13px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             DIAGRAMA TÁCTICO · INGRESOS AL ÁREA Y TIROS
           </span>
           <span
-            className="text-[12px] font-semibold tracking-[0.12em] tabular-nums-mono"
+            className="text-[11px] font-semibold tracking-[0.12em] tabular-nums-mono"
             style={{ color: palette.textMuted }}
           >
             RADIO 14.63m // D-ZONE
           </span>
         </div>
 
-        <div className="grid grid-cols-[1fr_320px_1fr] items-center gap-[20px]">
+        <div className="grid grid-cols-[1fr_296px_1fr] items-center gap-[16px]">
           {/* Team A Panel */}
           <div
-            className="border-l-4 border-[#38BDF8] p-[20px]"
+            className="min-w-0 border-l-4 border-[#38BDF8] p-[16px]"
             style={{ backgroundColor: palette.subCardBg }}
           >
             <div
-              className="mb-[10px] text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
+              className="mb-[6px] text-[11px] font-bold tracking-[0.14em] tabular-nums-mono"
               style={{ color: palette.textSecondary }}
             >
               LOCAL · EQUIPO A
             </div>
             <div
-              className="mb-[16px] truncate text-[21px] font-extrabold uppercase"
+              className="mb-[12px] truncate text-[19px] font-extrabold uppercase"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamAName}
             </div>
 
-            <div className="space-y-[14px]">
+            <div className="space-y-[10px]">
               <div>
                 <div
-                  className="text-[11px] font-semibold tracking-[0.14em] tabular-nums-mono"
+                  className="text-[10px] font-semibold tracking-[0.14em] tabular-nums-mono"
                   style={{ color: palette.textMuted }}
                 >
                   INGRESOS AL ÁREA
                 </div>
                 <div
-                  className="text-[48px] font-bold leading-none tabular-nums-mono"
+                  className="text-[42px] font-bold leading-none tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamA.circleEntries}
                 </div>
               </div>
               <div
-                className="border-t pt-[12px]"
+                className="border-t pt-[9px]"
                 style={{ borderColor: palette.borderLight }}
               >
                 <div
-                  className="text-[11px] font-semibold tracking-[0.14em] tabular-nums-mono"
+                  className="text-[10px] font-semibold tracking-[0.14em] tabular-nums-mono"
                   style={{ color: palette.textMuted }}
                 >
                   TIROS AL ARCO
                 </div>
                 <div
-                  className="text-[38px] font-bold leading-none tabular-nums-mono"
+                  className="text-[34px] font-bold leading-none tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamA.shots}
                 </div>
               </div>
               <div
-                className="flex items-center justify-between border border-[#22C55E] px-[12px] py-[8px]"
+                className="flex items-center justify-between border border-[#22C55E] px-[10px] py-[7px]"
                 style={{ backgroundColor: palette.greenTintBg }}
               >
                 <span
-                  className="text-[11px] font-bold tracking-[0.1em] tabular-nums-mono"
+                  className="text-[10px] font-bold tracking-[0.1em] tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   TIRO / ÁREA
                 </span>
                 <span
-                  className="text-[20px] font-bold tabular-nums-mono"
+                  className="text-[18px] font-bold tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamA.shotPerEntryRate}%
@@ -311,8 +319,8 @@ export function SlideCornerCorto({
           {/* Minimalist Architectural Hockey Striking Circle SVG */}
           <div className="flex flex-col items-center justify-center">
             <svg
-              width="310"
-              height="270"
+              width="292"
+              height="248"
               viewBox="0 0 310 270"
               fill="none"
               aria-label="Esquema del área de hockey sobre césped"
@@ -473,66 +481,66 @@ export function SlideCornerCorto({
 
           {/* Team B Panel */}
           <div
-            className="border-r-4 border-[#EF4444] p-[20px] text-right"
+            className="min-w-0 border-r-4 border-[#EF4444] p-[16px] text-right"
             style={{ backgroundColor: palette.subCardBg }}
           >
             <div
-              className="mb-[10px] text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
+              className="mb-[6px] text-[11px] font-bold tracking-[0.14em] tabular-nums-mono"
               style={{ color: palette.textSecondary }}
             >
               VISITANTE · EQUIPO B
             </div>
             <div
-              className="mb-[16px] truncate text-[21px] font-extrabold uppercase"
+              className="mb-[12px] truncate text-[19px] font-extrabold uppercase"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamBName}
             </div>
 
-            <div className="space-y-[14px]">
+            <div className="space-y-[10px]">
               <div>
                 <div
-                  className="text-[11px] font-semibold tracking-[0.14em] tabular-nums-mono"
+                  className="text-[10px] font-semibold tracking-[0.14em] tabular-nums-mono"
                   style={{ color: palette.textMuted }}
                 >
                   INGRESOS AL ÁREA
                 </div>
                 <div
-                  className="text-[48px] font-bold leading-none tabular-nums-mono"
+                  className="text-[42px] font-bold leading-none tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamB.circleEntries}
                 </div>
               </div>
               <div
-                className="border-t pt-[12px]"
+                className="border-t pt-[9px]"
                 style={{ borderColor: palette.borderLight }}
               >
                 <div
-                  className="text-[11px] font-semibold tracking-[0.14em] tabular-nums-mono"
+                  className="text-[10px] font-semibold tracking-[0.14em] tabular-nums-mono"
                   style={{ color: palette.textMuted }}
                 >
                   TIROS AL ARCO
                 </div>
                 <div
-                  className="text-[38px] font-bold leading-none tabular-nums-mono"
+                  className="text-[34px] font-bold leading-none tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamB.shots}
                 </div>
               </div>
               <div
-                className="flex items-center justify-between border border-[#22C55E] px-[12px] py-[8px]"
+                className="flex items-center justify-between border border-[#22C55E] px-[10px] py-[7px]"
                 style={{ backgroundColor: palette.greenTintBg }}
               >
                 <span
-                  className="text-[20px] font-bold tabular-nums-mono"
+                  className="text-[18px] font-bold tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamB.shotPerEntryRate}%
                 </span>
                 <span
-                  className="text-[11px] font-bold tracking-[0.1em] tabular-nums-mono"
+                  className="text-[10px] font-bold tracking-[0.1em] tabular-nums-mono"
                   style={{ color: palette.textPrimary }}
                 >
                   TIRO / ÁREA
@@ -544,37 +552,37 @@ export function SlideCornerCorto({
       </section>
 
       {/* Penalty Corner Conversion Cards */}
-      <section className="mb-[26px] grid grid-cols-2 gap-[24px]">
+      <section className="mb-[16px] grid grid-cols-2 gap-[18px]">
         {/* Team A PC Card */}
         <div
-          className="flex flex-col justify-between border-[1.5px] p-[26px]"
+          className="flex min-w-0 flex-col justify-between border-[1.5px] p-[20px]"
           style={{
             borderColor: palette.borderStrong,
             backgroundColor: palette.cardBg,
           }}
         >
           <div
-            className="mb-[18px] flex items-center justify-between border-b pb-[12px]"
+            className="mb-[14px] flex items-center justify-between border-b pb-[10px]"
             style={{ borderColor: palette.borderLight }}
           >
-            <div>
-              <div className="text-[11px] font-bold tracking-[0.16em] text-[#38BDF8] tabular-nums-mono">
+            <div className="min-w-0 pr-[8px]">
+              <div className="text-[10px] font-bold tracking-[0.16em] text-[#38BDF8] tabular-nums-mono">
                 CÓRNER CORTO · EQUIPO A
               </div>
               <div
-                className="text-[22px] font-extrabold uppercase"
+                className="truncate text-[20px] font-extrabold uppercase"
                 style={{ color: palette.textPrimary }}
               >
                 {metadata.teamAName}
               </div>
             </div>
             <span
-              className="h-[14px] w-[14px] bg-[#38BDF8]"
+              className="h-[13px] w-[13px] shrink-0 bg-[#38BDF8]"
               style={{ boxShadow: `0 0 0 2px ${palette.borderStrong}` }}
             />
           </div>
 
-          <div className="mb-[22px] flex items-center gap-[22px]">
+          <div className="mb-[16px] flex items-center gap-[18px]">
             <RadialGauge
               percentage={teamA.penaltyCornerEffectiveness}
               accentColor="#22C55E"
@@ -582,30 +590,30 @@ export function SlideCornerCorto({
             />
             <div>
               <div
-                className="text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+                className="text-[10px] font-bold tracking-[0.14em] tabular-nums-mono"
                 style={{ color: palette.textSecondary }}
               >
                 CONVERTIDOS / TOTALES
               </div>
               <div className="mt-[4px] flex items-baseline gap-[6px] tabular-nums-mono">
-                <span className="text-[54px] font-bold leading-none text-[#22C55E]">
+                <span className="text-[48px] font-bold leading-none text-[#22C55E]">
                   {teamA.penaltyCornerGoals}
                 </span>
                 <span
-                  className="text-[36px] font-semibold leading-none"
+                  className="text-[32px] font-semibold leading-none"
                   style={{ color: palette.textMuted }}
                 >
                   /
                 </span>
                 <span
-                  className="text-[54px] font-bold leading-none"
+                  className="text-[48px] font-bold leading-none"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamA.penaltyCorners}
                 </span>
               </div>
               <div
-                className="mt-[8px] text-[12px] font-semibold tracking-[0.08em] tabular-nums-mono"
+                className="mt-[6px] text-[11px] font-semibold tracking-[0.08em] tabular-nums-mono"
                 style={{ color: palette.textSecondary }}
               >
                 {teamA.penaltyCorners > 0
@@ -616,11 +624,11 @@ export function SlideCornerCorto({
           </div>
 
           <div
-            className="border-t pt-[16px]"
+            className="border-t pt-[12px]"
             style={{ borderColor: palette.borderLight }}
           >
             <div
-              className="mb-[10px] text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+              className="mb-[8px] text-[10px] font-bold tracking-[0.16em] tabular-nums-mono"
               style={{ color: palette.textMuted }}
             >
               REGISTRO DE EJECUCIONES
@@ -635,34 +643,34 @@ export function SlideCornerCorto({
 
         {/* Team B PC Card */}
         <div
-          className="flex flex-col justify-between border-[1.5px] p-[26px]"
+          className="flex min-w-0 flex-col justify-between border-[1.5px] p-[20px]"
           style={{
             borderColor: palette.borderStrong,
             backgroundColor: palette.cardBg,
           }}
         >
           <div
-            className="mb-[18px] flex items-center justify-between border-b pb-[12px]"
+            className="mb-[14px] flex items-center justify-between border-b pb-[10px]"
             style={{ borderColor: palette.borderLight }}
           >
-            <div>
-              <div className="text-[11px] font-bold tracking-[0.16em] text-[#EF4444] tabular-nums-mono">
+            <div className="min-w-0 pr-[8px]">
+              <div className="text-[10px] font-bold tracking-[0.16em] text-[#EF4444] tabular-nums-mono">
                 CÓRNER CORTO · EQUIPO B
               </div>
               <div
-                className="text-[22px] font-extrabold uppercase"
+                className="truncate text-[20px] font-extrabold uppercase"
                 style={{ color: palette.textPrimary }}
               >
                 {metadata.teamBName}
               </div>
             </div>
             <span
-              className="h-[14px] w-[14px] bg-[#EF4444]"
+              className="h-[13px] w-[13px] shrink-0 bg-[#EF4444]"
               style={{ boxShadow: `0 0 0 2px ${palette.borderStrong}` }}
             />
           </div>
 
-          <div className="mb-[22px] flex items-center gap-[22px]">
+          <div className="mb-[16px] flex items-center gap-[18px]">
             <RadialGauge
               percentage={teamB.penaltyCornerEffectiveness}
               accentColor="#22C55E"
@@ -670,30 +678,30 @@ export function SlideCornerCorto({
             />
             <div>
               <div
-                className="text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+                className="text-[10px] font-bold tracking-[0.14em] tabular-nums-mono"
                 style={{ color: palette.textSecondary }}
               >
                 CONVERTIDOS / TOTALES
               </div>
               <div className="mt-[4px] flex items-baseline gap-[6px] tabular-nums-mono">
-                <span className="text-[54px] font-bold leading-none text-[#22C55E]">
+                <span className="text-[48px] font-bold leading-none text-[#22C55E]">
                   {teamB.penaltyCornerGoals}
                 </span>
                 <span
-                  className="text-[36px] font-semibold leading-none"
+                  className="text-[32px] font-semibold leading-none"
                   style={{ color: palette.textMuted }}
                 >
                   /
                 </span>
                 <span
-                  className="text-[54px] font-bold leading-none"
+                  className="text-[48px] font-bold leading-none"
                   style={{ color: palette.textPrimary }}
                 >
                   {teamB.penaltyCorners}
                 </span>
               </div>
               <div
-                className="mt-[8px] text-[12px] font-semibold tracking-[0.08em] tabular-nums-mono"
+                className="mt-[6px] text-[11px] font-semibold tracking-[0.08em] tabular-nums-mono"
                 style={{ color: palette.textSecondary }}
               >
                 {teamB.penaltyCorners > 0
@@ -704,11 +712,11 @@ export function SlideCornerCorto({
           </div>
 
           <div
-            className="border-t pt-[16px]"
+            className="border-t pt-[12px]"
             style={{ borderColor: palette.borderLight }}
           >
             <div
-              className="mb-[10px] text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+              className="mb-[8px] text-[10px] font-bold tracking-[0.16em] tabular-nums-mono"
               style={{ color: palette.textMuted }}
             >
               REGISTRO DE EJECUCIONES
@@ -731,51 +739,51 @@ export function SlideCornerCorto({
         }}
       >
         <div
-          className="border-r-[1.5px] px-[20px] py-[18px]"
+          className="border-r-[1.5px] px-[18px] py-[14px]"
           style={{ borderColor: palette.borderMedium }}
         >
           <div
-            className="text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[10px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textMuted }}
           >
             TOTAL CC DEL PARTIDO
           </div>
           <div
-            className="mt-[4px] text-[28px] font-bold tabular-nums-mono"
+            className="mt-[4px] text-[24px] font-bold tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             {totalPcs} EJECUCIONES
           </div>
         </div>
         <div
-          className="border-r-[1.5px] px-[20px] py-[18px]"
+          className="min-w-0 border-r-[1.5px] px-[18px] py-[14px]"
           style={{ borderColor: palette.borderMedium }}
         >
           <div
-            className="text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[10px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textMuted }}
           >
             DIFERENCIAL DE ÁREA
           </div>
           <div
-            className="mt-[4px] truncate text-[19px] font-bold uppercase tabular-nums-mono"
+            className="mt-[4px] truncate text-[17px] font-bold uppercase tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             {dominanceText}
           </div>
         </div>
         <div
-          className="px-[20px] py-[18px]"
+          className="min-w-0 px-[18px] py-[14px]"
           style={{ backgroundColor: palette.greenTintBg }}
         >
           <div
-            className="text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+            className="text-[10px] font-bold tracking-[0.16em] tabular-nums-mono"
             style={{ color: palette.textSecondary }}
           >
             VENTAJA EN CC
           </div>
           <div
-            className="mt-[4px] truncate text-[19px] font-bold uppercase tabular-nums-mono"
+            className="mt-[4px] truncate text-[17px] font-bold uppercase tabular-nums-mono"
             style={{ color: palette.textPrimary }}
           >
             {pcDiffText}

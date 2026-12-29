@@ -1,17 +1,17 @@
 # CorteStats · Placas Tácticas de Hockey
 
-Aplicación web **100% client-side** (React + Vite + TypeScript + Tailwind CSS) para generar automáticamente placas estadísticas de hockey sobre césped en formato **Instagram 4:5 (1080×1350px)** a partir de archivos `.csv` o `.xml` exportados desde software de videoanálisis (como LongoMatch).
+Aplicación web **100% client-side** (React + Vite + TypeScript + Tailwind CSS) para generar automáticamente placas estadísticas de hockey sobre césped listas para **WhatsApp (3:4 · 1080×1440px)**, **Instagram Feed (4:5 · 1080×1350px)** e **Instagram Historia (9:16 · 1080×1920px)** a partir de archivos `.csv` o `.xml` exportados desde software de videoanálisis (como LongoMatch).
 
 ## Funcionalidades
 
 - **Carga de datos local:** Drag & drop de `.csv` (PapaParse) y `.xml` (`DOMParser`), más partido de ejemplo listo para probar (**Lomas Athletic 3–2 GEBA**) y descarga de plantillas `.csv` / `.xml`.
 - **Configuración y mapeo rápido:** Edición en vivo de equipos, resultado final (automático o manual), torneo, fecha, handle de footer (`@corte.tactico`) y mapeo de etiquetas para `Gol`, `Córner Corto`, `Ingreso al Área`, `Tiro al Arco` y `Tarjeta`.
-- **3 placas tácticas (1080×1350px):**
+- **3 placas tácticas adaptables a 3 formatos:**
   1. **Resumen del Partido:** Marcador principal, minutos de gol, tabla de goles por cuarto y comparativa de KPIs clave.
   2. **Áreas y Córner Corto:** Esquema SVG del círculo de tiro, ingresos/tiros y efectividad de córner corto (radial SVG + registro de ejecuciones).
   3. **Ritmo por Cuartos:** Gráfico de barras agrupadas (`Q1–Q4`) configurable entre ingresos al área y acciones totales.
 - **Modo Claro / Oscuro:** Alternancia en la barra superior y en el panel de exportación, persistida en `localStorage` (`cortestats-theme`) y aplicada tanto a la interfaz como a los PNG exportados.
-- **Exportación PNG:** Descarga individual o masiva en **1080×1350px** con `html-to-image` (sufijo `-claro.png` / `-oscuro.png`). Sin backend ni base de datos.
+- **Envío directo por WhatsApp y exportación PNG:** Botones para compartir por WhatsApp (Web Share API en móvil o copia automática al portapapeles + link a WhatsApp Web en escritorio), copiar imagen o descargar PNG de alta resolución (sufijos `-whatsapp`/`-ig-feed`/`-ig-historia` y `-claro`/`-oscuro`). Sin backend ni base de datos.
 
 ## Estructura del proyecto
 
