@@ -16,24 +16,22 @@ interface SlideResumenProps {
 
 interface KpiRowProps {
   label: string;
-  tag: string;
   valueA: number;
   valueB: number;
   displayA?: string;
   displayB?: string;
-  accentBadge?: { label: string; color: string; textColor: string };
+  highlightColor?: string;
   palette: SlidePalette;
   isLast?: boolean;
 }
 
 function KpiRow({
   label,
-  tag,
   valueA,
   valueB,
   displayA,
   displayB,
-  accentBadge,
+  highlightColor,
   palette,
   isLast,
 }: KpiRowProps) {
@@ -43,56 +41,35 @@ function KpiRow({
 
   return (
     <div
-      className="py-[11px]"
+      className="py-[18px]"
       style={{
-        borderBottom: isLast ? 'none' : `1px solid ${palette.borderLight}`,
+        borderBottom: isLast ? 'none' : `1.5px solid ${palette.borderLight}`,
       }}
     >
-      <div className="mb-[8px] grid grid-cols-[110px_1fr_110px] items-baseline gap-[14px]">
+      <div className="mb-[12px] grid grid-cols-[120px_1fr_120px] items-center gap-[16px]">
         <div
-          className="text-left text-[30px] font-bold leading-none tabular-nums-mono"
-          style={{ color: palette.textPrimary }}
+          className="text-left text-[42px] font-bold leading-none tabular-nums-mono"
+          style={{ color: highlightColor ?? palette.textPrimary }}
         >
           {displayA ?? valueA}
         </div>
-        <div className="flex flex-col items-center gap-[3px] text-center">
-          <div className="flex items-center gap-[8px]">
-            <span
-              className="text-[17px] font-bold uppercase tracking-[0.06em]"
-              style={{ color: palette.textPrimary }}
-            >
-              {label}
-            </span>
-            {accentBadge && (
-              <span
-                className="px-[7px] py-[2px] text-[10px] font-bold tracking-[0.1em] tabular-nums-mono"
-                style={{
-                  backgroundColor: accentBadge.color,
-                  color: accentBadge.textColor,
-                }}
-              >
-                {accentBadge.label}
-              </span>
-            )}
-          </div>
-          <span
-            className="text-[10px] font-medium tracking-[0.15em] tabular-nums-mono"
-            style={{ color: palette.textMuted }}
-          >
-            {tag}
-          </span>
+        <div
+          className="text-center text-[22px] font-extrabold uppercase tracking-[0.06em]"
+          style={{ color: palette.textPrimary }}
+        >
+          {label}
         </div>
         <div
-          className="text-right text-[30px] font-bold leading-none tabular-nums-mono"
-          style={{ color: palette.textPrimary }}
+          className="text-right text-[42px] font-bold leading-none tabular-nums-mono"
+          style={{ color: highlightColor ?? palette.textPrimary }}
         >
           {displayB ?? valueB}
         </div>
       </div>
 
-      {/* Split comparative bar */}
+      {/* Thick mobile-friendly split bar */}
       <div
-        className="flex h-[9px] w-full overflow-hidden"
+        className="flex h-[14px] w-full overflow-hidden"
         style={{ backgroundColor: palette.trackBg }}
       >
         <div
@@ -100,7 +77,7 @@ function KpiRow({
           style={{ width: `${total > 0 ? pctA : 50}%` }}
         />
         <div
-          className="h-full w-[3px] shrink-0"
+          className="h-full w-[4px] shrink-0"
           style={{ backgroundColor: palette.dividerBg }}
         />
         <div
@@ -112,6 +89,8 @@ function KpiRow({
   );
 }
 
+const QUARTER_LABELS = ['Q1', 'Q2', 'Q3', 'Q4'] as const;
+
 export function SlideResumen({
   metadata,
   stats,
@@ -119,7 +98,6 @@ export function SlideResumen({
   format,
 }: SlideResumenProps) {
   const palette = getSlidePalette(theme);
-  const isStory = format === 'ig-story';
   const { teamA, teamB } = stats;
   const displayScoreA = metadata.manualScoreOverride
     ? metadata.scoreA
@@ -128,85 +106,61 @@ export function SlideResumen({
     ? metadata.scoreB
     : teamB.goals;
 
-  const formatGoalMinutes = (mins: number[]) =>
-    mins.length > 0 ? mins.map((m) => `${m}'`).join(' · ') : 'SIN GOLES';
-
   return (
     <SlideFrame
-      slideCode="PLACA 01/03 · RESUMEN"
+      slideCode="01/03 · RESUMEN"
       tournament={metadata.tournament}
       matchDate={metadata.matchDate}
       footerHandle={metadata.footerHandle}
       theme={theme}
       format={format}
     >
-      {/* Title Block */}
-      <div className="mb-[14px]">
-        <div className="mb-[4px] text-[12px] font-semibold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
-          ANÁLISIS POST-PARTIDO // REPORTE TÉCNICO
-        </div>
+      {/* Clean Mobile Title */}
+      <div className="mb-[18px]">
         <h1
-          className="text-[44px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
+          className="text-[48px] font-extrabold uppercase leading-[1.02] tracking-[-0.02em]"
           style={{ color: palette.textPrimary }}
         >
-          Resumen del Partido
+          Resumen
         </h1>
       </div>
 
-      {/* Main Scoreboard Card */}
+      {/* Main Scoreboard Card (clean, oversized scores, no minute clutter) */}
       <section
-        className="mb-[16px] border-2"
+        className="mb-[20px] border-2"
         style={{
           borderColor: palette.borderStrong,
           backgroundColor: palette.cardBg,
         }}
       >
-        <div className="grid grid-cols-[1fr_132px_1fr] items-stretch">
+        <div className="grid grid-cols-[1fr_118px_1fr] items-stretch">
           {/* Team A */}
-          <div className="relative flex min-w-0 flex-col items-center justify-between px-[20px] py-[20px]">
-            <div className="absolute left-0 right-0 top-0 h-[7px] bg-[#38BDF8]" />
-            <div className="mb-[8px] flex items-center gap-[8px]">
-              <span className="h-[8px] w-[8px] bg-[#38BDF8]" />
-              <span
-                className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
-                style={{ color: palette.textSecondary }}
-              >
-                LOCAL · EQUIPO A
-              </span>
-            </div>
+          <div className="relative flex min-w-0 flex-col items-center justify-center px-[22px] py-[28px]">
+            <div className="absolute left-0 right-0 top-0 h-[8px] bg-[#38BDF8]" />
             <h2
-              className="mb-[10px] line-clamp-2 text-center text-[26px] font-extrabold uppercase leading-[1.08] tracking-[-0.01em]"
+              className="mb-[14px] line-clamp-2 text-center text-[28px] font-extrabold uppercase leading-[1.08] tracking-[-0.01em]"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamAName}
             </h2>
             <div
-              className="text-[82px] font-bold leading-none tabular-nums-mono"
+              className="text-[96px] font-bold leading-none tabular-nums-mono"
               style={{ color: palette.textPrimary }}
             >
               {displayScoreA}
-            </div>
-            <div
-              className="mt-[10px] border-t pt-[8px] text-center text-[12px] font-semibold tracking-[0.1em] tabular-nums-mono"
-              style={{
-                borderColor: palette.borderLight,
-                color: palette.textSecondary,
-              }}
-            >
-              {formatGoalMinutes(teamA.goalMinutes)}
             </div>
           </div>
 
           {/* Center Final Divider */}
           <div
-            className="flex flex-col items-center justify-center border-x-[1.5px] px-[8px] py-[16px]"
+            className="flex flex-col items-center justify-center border-x-[1.5px] px-[8px]"
             style={{
               borderColor: palette.borderMedium,
               backgroundColor: palette.subCardBg,
             }}
           >
             <div
-              className="border-[1.5px] px-[10px] py-[5px] text-center text-[11px] font-bold tracking-[0.16em] tabular-nums-mono"
+              className="border-[1.5px] px-[12px] py-[6px] text-center text-[13px] font-bold tracking-[0.16em] tabular-nums-mono"
               style={{
                 borderColor: palette.borderStrong,
                 backgroundColor: palette.badgeBg,
@@ -216,249 +170,97 @@ export function SlideResumen({
               FINAL
             </div>
             <div
-              className="my-[12px] h-[2px] w-[28px]"
-              style={{ backgroundColor: palette.borderMedium }}
-            />
-            <div
-              className="text-center text-[13px] font-bold tracking-[0.12em] tabular-nums-mono"
-              style={{ color: palette.textSecondary }}
-            >
-              4×15&apos;
-            </div>
-            <div
-              className="mt-[6px] text-center text-[11px] font-medium tracking-[0.12em] tabular-nums-mono"
+              className="mt-[10px] text-[13px] font-bold tracking-[0.1em] tabular-nums-mono"
               style={{ color: palette.textMuted }}
             >
-              VS
+              4×15&apos;
             </div>
           </div>
 
           {/* Team B */}
-          <div className="relative flex min-w-0 flex-col items-center justify-between px-[20px] py-[20px]">
-            <div className="absolute left-0 right-0 top-0 h-[7px] bg-[#EF4444]" />
-            <div className="mb-[8px] flex items-center gap-[8px]">
-              <span
-                className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
-                style={{ color: palette.textSecondary }}
-              >
-                VISITANTE · EQUIPO B
-              </span>
-              <span className="h-[8px] w-[8px] bg-[#EF4444]" />
-            </div>
+          <div className="relative flex min-w-0 flex-col items-center justify-center px-[22px] py-[28px]">
+            <div className="absolute left-0 right-0 top-0 h-[8px] bg-[#EF4444]" />
             <h2
-              className="mb-[10px] line-clamp-2 text-center text-[26px] font-extrabold uppercase leading-[1.08] tracking-[-0.01em]"
+              className="mb-[14px] line-clamp-2 text-center text-[28px] font-extrabold uppercase leading-[1.08] tracking-[-0.01em]"
               style={{ color: palette.textPrimary }}
             >
               {metadata.teamBName}
             </h2>
             <div
-              className="text-[82px] font-bold leading-none tabular-nums-mono"
+              className="text-[96px] font-bold leading-none tabular-nums-mono"
               style={{ color: palette.textPrimary }}
             >
               {displayScoreB}
             </div>
-            <div
-              className="mt-[10px] border-t pt-[8px] text-center text-[12px] font-semibold tracking-[0.1em] tabular-nums-mono"
-              style={{
-                borderColor: palette.borderLight,
-                color: palette.textSecondary,
-              }}
-            >
-              {formatGoalMinutes(teamB.goalMinutes)}
-            </div>
           </div>
         </div>
       </section>
 
-      {/* Goals by Quarter Table */}
+      {/* Compact Quarter Partial Strip */}
       <section
-        className="mb-[16px] border-[1.5px]"
+        className="mb-[20px] grid grid-cols-4 border-[1.5px]"
         style={{
           borderColor: palette.borderMedium,
           backgroundColor: palette.cardBg,
         }}
       >
-        <div
-          className="flex items-center justify-between border-b px-[22px] py-[8px]"
-          style={{
-            borderColor: palette.borderMedium,
-            backgroundColor: palette.subCardBg,
-          }}
-        >
-          <span
-            className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
-            style={{ color: palette.textPrimary }}
+        {QUARTER_LABELS.map((qLabel, idx) => (
+          <div
+            key={qLabel}
+            className="flex flex-col items-center justify-center py-[14px]"
+            style={{
+              borderLeft: idx > 0 ? `1px solid ${palette.borderLight}` : 'none',
+            }}
           >
-            GOLES POR CUARTO
-          </span>
-          <span
-            className="text-[11px] font-medium tracking-[0.14em] tabular-nums-mono"
-            style={{ color: palette.textMuted }}
-          >
-            PARCIALES 15 MIN
-          </span>
-        </div>
-
-        <table className="w-full border-collapse text-center tabular-nums-mono">
-          <thead>
-            <tr
-              className="border-b text-[12px] font-bold tracking-[0.12em]"
-              style={{
-                borderColor: palette.borderLight,
-                color: palette.textSecondary,
-              }}
+            <span
+              className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
+              style={{ color: palette.textMuted }}
             >
-              <th className="py-[9px] pl-[22px] text-left">EQUIPO</th>
-              <th className="w-[96px] py-[9px]">Q1</th>
-              <th className="w-[96px] py-[9px]">Q2</th>
-              <th className="w-[96px] py-[9px]">Q3</th>
-              <th className="w-[96px] py-[9px]">Q4</th>
-              <th
-                className="w-[104px] border-l py-[9px]"
-                style={{
-                  borderColor: palette.borderLight,
-                  backgroundColor: palette.subCardBg,
-                  color: palette.textPrimary,
-                }}
-              >
-                TOT
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              className="border-b text-[22px] font-bold"
-              style={{
-                borderColor: palette.borderLight,
-                color: palette.textPrimary,
-              }}
-            >
-              <td className="truncate py-[10px] pl-[22px] text-left font-sans text-[18px] font-bold uppercase tracking-[0.02em]">
-                <span className="mr-[10px] inline-block h-[13px] w-[4px] bg-[#38BDF8] align-middle" />
-                {metadata.teamAName}
-              </td>
-              {teamA.goalsByQuarter.map((g, i) => (
-                <td key={i} className="py-[10px]">
-                  {g}
-                </td>
-              ))}
-              <td
-                className="border-l py-[10px]"
-                style={{
-                  borderColor: palette.borderLight,
-                  backgroundColor: palette.teamATotalBg,
-                  color: palette.textPrimary,
-                }}
-              >
-                {teamA.goals}
-              </td>
-            </tr>
-            <tr
-              className="text-[22px] font-bold"
+              {qLabel}
+            </span>
+            <span
+              className="mt-[4px] text-[26px] font-bold leading-none tabular-nums-mono"
               style={{ color: palette.textPrimary }}
             >
-              <td className="truncate py-[10px] pl-[22px] text-left font-sans text-[18px] font-bold uppercase tracking-[0.02em]">
-                <span className="mr-[10px] inline-block h-[13px] w-[4px] bg-[#EF4444] align-middle" />
-                {metadata.teamBName}
-              </td>
-              {teamB.goalsByQuarter.map((g, i) => (
-                <td key={i} className="py-[10px]">
-                  {g}
-                </td>
-              ))}
-              <td
-                className="border-l py-[10px]"
-                style={{
-                  borderColor: palette.borderLight,
-                  backgroundColor: palette.teamBTotalBg,
-                  color: palette.textPrimary,
-                }}
-              >
-                {teamB.goals}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              {teamA.goalsByQuarter[idx]}–{teamB.goalsByQuarter[idx]}
+            </span>
+          </div>
+        ))}
       </section>
 
-      {/* Comparative KPI Table */}
+      {/* 4 Big Mobile-Friendly KPI Rows */}
       <section
-        className={`flex flex-col border-[1.5px] px-[24px] py-[14px] ${
-          isStory ? 'justify-between py-[20px]' : 'flex-1 justify-evenly'
-        }`}
+        className="flex flex-1 flex-col justify-center border-[1.5px] px-[28px] py-[16px]"
         style={{
           borderColor: palette.borderMedium,
           backgroundColor: palette.cardBg,
         }}
       >
-        <div
-          className="mb-[4px] flex items-center justify-between border-b-[1.5px] pb-[10px]"
-          style={{ borderColor: palette.borderStrong }}
-        >
-          <span
-            className="text-[12px] font-bold tracking-[0.16em] tabular-nums-mono"
-            style={{ color: palette.textPrimary }}
-          >
-            COMPARATIVA DE KPIs CLAVE
-          </span>
-          <div
-            className="flex items-center gap-[18px] text-[12px] font-bold tracking-[0.1em] tabular-nums-mono"
-            style={{ color: palette.textPrimary }}
-          >
-            <span className="flex items-center gap-[6px]">
-              <span className="h-[10px] w-[10px] bg-[#38BDF8]" />A
-            </span>
-            <span className="flex items-center gap-[6px]">
-              <span className="h-[10px] w-[10px] bg-[#EF4444]" />B
-            </span>
-          </div>
-        </div>
-
         <KpiRow
           label="Ingresos al Área"
-          tag="PENETRACIONES AL CÍRCULO"
           valueA={teamA.circleEntries}
           valueB={teamB.circleEntries}
           palette={palette}
         />
         <KpiRow
           label="Tiros al Arco"
-          tag="REMATE EN ZONA DE DEFINICIÓN"
           valueA={teamA.shots}
           valueB={teamB.shots}
           palette={palette}
         />
         <KpiRow
           label="Córners Cortos"
-          tag="JUGADAS FIJAS FORZADAS"
           valueA={teamA.penaltyCorners}
           valueB={teamB.penaltyCorners}
           palette={palette}
         />
         <KpiRow
           label="Efectividad CC"
-          tag={`A: ${teamA.penaltyCornerGoals}/${teamA.penaltyCorners} · B: ${teamB.penaltyCornerGoals}/${teamB.penaltyCorners}`}
           valueA={teamA.penaltyCornerEffectiveness}
           valueB={teamB.penaltyCornerEffectiveness}
           displayA={`${teamA.penaltyCornerEffectiveness}%`}
           displayB={`${teamB.penaltyCornerEffectiveness}%`}
-          accentBadge={{
-            label: 'CONVERSIÓN',
-            color: '#22C55E',
-            textColor: '#0A192F',
-          }}
-          palette={palette}
-        />
-        <KpiRow
-          label="Tarjetas"
-          tag={`V/A/R · A: ${teamA.cardBreakdown.green}/${teamA.cardBreakdown.yellow}/${teamA.cardBreakdown.red} · B: ${teamB.cardBreakdown.green}/${teamB.cardBreakdown.yellow}/${teamB.cardBreakdown.red}`}
-          valueA={teamA.cards}
-          valueB={teamB.cards}
-          accentBadge={{
-            label: 'DISCIPLINA',
-            color: '#EF4444',
-            textColor: '#FFFFFF',
-          }}
+          highlightColor="#22C55E"
           palette={palette}
           isLast
         />

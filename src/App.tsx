@@ -414,8 +414,8 @@ export function App() {
               <span className="font-bold tabular-nums-mono">.xml</span> en el
               Paso 1, o presioná{' '}
               <strong>&ldquo;Cargar partido de ejemplo&rdquo;</strong> para
-              habilitar el mapeo y generar las 3 placas listas para WhatsApp,
-              IG Feed o IG Historia al instante.
+              habilitar el mapeo y generar el reporte completo en PDF (A4) y las
+              3 placas PNG livianas para celular.
             </p>
           </section>
         )}
@@ -425,7 +425,7 @@ export function App() {
       <footer className="mt-6 border-t border-[#0A192F]/15 bg-[#F4F6F8] py-5 dark:border-slate-800 dark:bg-[#0A192F]">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-5 text-[11px] font-semibold tracking-[0.1em] text-[#0F172A]/60 sm:px-8 tabular-nums-mono dark:text-slate-400">
           <span>CORTESTATS // GENERADOR CLIENT-SIDE (SIN BACKEND)</span>
-          <span>WHATSAPP 3:4 · IG FEED 4:5 · IG HISTORIA 9:16</span>
+          <span>PDF A4 COMPLETO · PNG WHATSAPP 3:4 / IG FEED 4:5 / HISTORIA 9:16</span>
         </div>
       </footer>
     </div>
