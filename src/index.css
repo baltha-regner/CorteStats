@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #f4f6f8;
+    color: #0a192f;
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #06101f;
+    color: #f8fafc;
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+}
+
+/* Blueprint millimeter grid for 1080x1350 slides (Light) */
+.blueprint-grid {
+  background-color: #f4f6f8;
+  background-image:
+    linear-gradient(to right, rgba(10, 25, 47, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 25, 47, 0.085) 1px, transparent 1px),
+    linear-gradient(to right, rgba(10, 25, 47, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 25, 47, 0.045) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+}
+
+/* Blueprint millimeter grid for 1080x1350 slides (Dark) */
+.blueprint-grid-dark {
+  background-color: #0a192f;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.11) 1px, transparent 1px),
+    linear-gradient(to right, rgba(248, 250, 252, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 250, 252, 0.045) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+}
+
+/* Subtle blueprint millimeter grid for app workspace chrome */
+.blueprint-grid-subtle {
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(to right, rgba(10, 25, 47, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 25, 47, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(10, 25, 47, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 25, 47, 0.022) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+
+.dark .blueprint-grid-subtle {
+  background-color: #06101f;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(248, 250, 252, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 250, 252, 0.025) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+
+/* Tabular numeric alignment for crisp tactical stat layouts */
+.tabular-nums-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

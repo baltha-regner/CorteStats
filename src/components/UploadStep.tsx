@@ -1,0 +1,254 @@
+import { useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  FileCode2,
+  FileSpreadsheet,
+  Play,
+  RefreshCw,
+  Upload,
+} from 'lucide-react';
+import { SAMPLE_MATCH_CSV, SAMPLE_MATCH_XML } from '../data/sampleMatch';
+import type { ParsedDataset } from '../types';
+
+interface UploadStepProps {
+  dataset: ParsedDataset | null;
+  error: string | null;
+  onFileSelected: (file: File) => void;
+  onLoadSample: () => void;
+  onReset: () => void;
+}
+
+function downloadTextFile(content: string, fileName: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function UploadStep({
+  dataset,
+  error,
+  onFileSelected,
+  onLoadSample,
+  onReset,
+}: UploadStepProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDragging) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) onFileSelected(file);
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) onFileSelected(file);
+    e.target.value = '';
+  };
+
+  return (
+    <section
+      id="paso-1"
+      className="border-2 border-[#0A192F] bg-[#F8FAFC] shadow-[4px_4px_0px_#0A192F] dark:border-[#38BDF8]/45 dark:bg-[#0A192F] dark:shadow-[4px_4px_0px_#020617]"
+    >
+      {/* Section Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#0A192F] bg-[#F4F6F8] px-6 py-4 dark:border-[#38BDF8]/35 dark:bg-[#0D203B]">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#0A192F] bg-[#0A192F] text-xs font-bold text-white tabular-nums-mono dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F]">
+            01
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+              Carga de datos
+            </h2>
+            <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+              CSV (PAPAPARSE) · XML (LONGOMATCH / DOMPARSER)
+            </p>
+          </div>
+        </div>
+        {dataset && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex cursor-pointer items-center gap-1.5 border border-[#0A192F]/35 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] hover:bg-[#F4F6F8] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8] dark:hover:bg-[#172B4D]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Cambiar archivo
+          </button>
+        )}
+      </div>
+
+      <div className="p-6">
+        <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+          {/* Drag & Drop Zone */}
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            className={`group flex min-h-[180px] cursor-pointer flex-col items-center justify-center border-2 border-dashed px-6 py-8 text-center transition ${
+              isDragging
+                ? 'border-[#38BDF8] bg-[#38BDF8]/12 dark:bg-[#38BDF8]/15'
+                : 'border-[#0A192F]/35 bg-[#F4F6F8]/70 hover:border-[#38BDF8] hover:bg-[#38BDF8]/6 dark:border-slate-600 dark:bg-[#091426]/80 dark:hover:border-[#38BDF8] dark:hover:bg-[#38BDF8]/10'
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.xml,text/csv,text/xml,application/xml"
+              onChange={handleInputChange}
+              className="hidden"
+            />
+            <div
+              className={`mb-3 flex h-12 w-12 items-center justify-center border-[1.5px] transition ${
+                isDragging
+                  ? 'border-[#0A192F] bg-[#38BDF8] text-[#0A192F]'
+                  : 'border-[#0A192F]/40 bg-white text-[#0A192F] group-hover:border-[#0A192F] group-hover:bg-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#38BDF8] dark:group-hover:border-[#38BDF8] dark:group-hover:bg-[#38BDF8] dark:group-hover:text-[#0A192F]'
+              }`}
+            >
+              <Upload className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-bold text-[#0A192F] dark:text-[#F8FAFC]">
+              Arrastrá tu archivo{' '}
+              <span className="tabular-nums-mono">.csv</span> o{' '}
+              <span className="tabular-nums-mono">.xml</span> acá
+            </p>
+            <p className="mt-1 text-xs text-[#0F172A]/65 dark:text-slate-300">
+              o hacé clic para seleccionar desde tu equipo · procesamiento 100%
+              local
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold tracking-wider text-[#0A192F]/60 tabular-nums-mono dark:text-slate-300">
+              <span className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 dark:border-slate-600 dark:bg-[#0F1E36]">
+                <FileSpreadsheet className="h-3 w-3 text-[#22C55E]" />
+                CSV / Excel
+              </span>
+              <span className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 dark:border-slate-600 dark:bg-[#0F1E36]">
+                <FileCode2 className="h-3 w-3 text-[#38BDF8]" />
+                XML / LongoMatch
+              </span>
+            </div>
+          </div>
+
+          {/* Instant Demo Panel */}
+          <div className="flex flex-col justify-between border-[1.5px] border-[#0A192F]/25 bg-white p-5 dark:border-slate-600/80 dark:bg-[#0F1E36]">
+            <div>
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#38BDF8] tabular-nums-mono">
+                PRUEBA INSTANTÁNEA
+              </div>
+              <h3 className="text-sm font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                Partido de ejemplo
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#0F172A]/70 dark:text-slate-300">
+                Cargá un partido realista de 4×15 min (
+                <strong>Lomas Athletic 3–2 GEBA</strong>) con ingresos al área,
+                tiros, córners cortos y tarjetas.
+              </p>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              <button
+                type="button"
+                onClick={onLoadSample}
+                className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#0A192F] bg-[#38BDF8] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#38BDF8] dark:hover:bg-white dark:hover:text-[#0A192F]"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                Cargar partido de ejemplo
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTextFile(
+                      SAMPLE_MATCH_CSV,
+                      'cortestats-ejemplo.csv',
+                      'text/csv;charset=utf-8'
+                    )
+                  }
+                  className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                >
+                  <Download className="h-3 w-3" />
+                  Bajar CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTextFile(
+                      SAMPLE_MATCH_XML,
+                      'cortestats-ejemplo.xml',
+                      'application/xml;charset=utf-8'
+                    )
+                  }
+                  className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                >
+                  <Download className="h-3 w-3" />
+                  Bajar XML
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Error Alert */}
+        {error && (
+          <div className="mt-4 flex items-start gap-2.5 border-[1.5px] border-[#EF4444] bg-[#EF4444]/10 px-4 py-3 text-xs font-semibold text-[#0A192F] dark:bg-[#EF4444]/15 dark:text-red-100">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Loaded Dataset Summary Strip */}
+        {dataset && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/10 px-4 py-3 dark:bg-[#22C55E]/15">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
+              <span className="text-xs font-bold text-[#0A192F] dark:text-[#F8FAFC]">
+                {dataset.fileName}
+              </span>
+              <span className="border border-[#0A192F] bg-[#0A192F] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white tabular-nums-mono dark:border-[#22C55E] dark:bg-[#22C55E] dark:text-[#0A192F]">
+                {dataset.format === 'sample'
+                  ? 'DEMO CSV'
+                  : dataset.format.toUpperCase()}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#0F172A]/80 tabular-nums-mono dark:text-slate-200">
+              <span>{dataset.events.length} EVENTOS</span>
+              <span>{dataset.uniqueCategories.length} ETIQUETAS</span>
+              <span>{dataset.uniqueTeams.length} EQUIPOS</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

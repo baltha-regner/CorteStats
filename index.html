@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta
+      name="description"
+      content="Generador client-side de placas estadísticas de hockey sobre césped en formato Instagram 4:5 (1080×1350px) a partir de archivos CSV y XML."
+    />
+    <meta name="theme-color" content="#0A192F" />
+    <meta property="og:title" content="CorteStats · Placas Tácticas de Hockey" />
+    <meta
+      property="og:description"
+      content="Generá placas estadísticas de hockey sobre césped listas para Instagram (1080×1350px) desde exportaciones CSV o XML de videoanálisis."
+    />
+    <meta property="og:type" content="website" />
+    <title>CorteStats · Placas Tácticas de Hockey</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      crossorigin="anonymous"
+    />
+    <script>
+      try {
+        if (localStorage.getItem('cortestats-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    </script>
+  </head>
+  <body class="bg-[#F4F6F8] text-[#0A192F] antialiased dark:bg-[#06101F] dark:text-[#F8FAFC]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

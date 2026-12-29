@@ -1,2 +1,93 @@
-# CorteStats
-Generador client-side de placas estadísticas de hockey sobre césped (Instagram 4:5 · 1080×1350px) desde CSV/XML
+# CorteStats · Placas Tácticas de Hockey
+
+Aplicación web **100% client-side** (React + Vite + TypeScript + Tailwind CSS) para generar automáticamente placas estadísticas de hockey sobre césped en formato **Instagram 4:5 (1080×1350px)** a partir de archivos `.csv` o `.xml` exportados desde software de videoanálisis (como LongoMatch).
+
+## Funcionalidades
+
+- **Carga de datos local:** Drag & drop de `.csv` (PapaParse) y `.xml` (`DOMParser`), más partido de ejemplo listo para probar (**Lomas Athletic 3–2 GEBA**) y descarga de plantillas `.csv` / `.xml`.
+- **Configuración y mapeo rápido:** Edición en vivo de equipos, resultado final (automático o manual), torneo, fecha, handle de footer (`@corte.tactico`) y mapeo de etiquetas para `Gol`, `Córner Corto`, `Ingreso al Área`, `Tiro al Arco` y `Tarjeta`.
+- **3 placas tácticas (1080×1350px):**
+  1. **Resumen del Partido:** Marcador principal, minutos de gol, tabla de goles por cuarto y comparativa de KPIs clave.
+  2. **Áreas y Córner Corto:** Esquema SVG del círculo de tiro, ingresos/tiros y efectividad de córner corto (radial SVG + registro de ejecuciones).
+  3. **Ritmo por Cuartos:** Gráfico de barras agrupadas (`Q1–Q4`) configurable entre ingresos al área y acciones totales.
+- **Modo Claro / Oscuro:** Alternancia en la barra superior y en el panel de exportación, persistida en `localStorage` (`cortestats-theme`) y aplicada tanto a la interfaz como a los PNG exportados.
+- **Exportación PNG:** Descarga individual o masiva en **1080×1350px** con `html-to-image` (sufijo `-claro.png` / `-oscuro.png`). Sin backend ni base de datos.
+
+## Estructura del proyecto
+
+```text
+├── public/
+│   └── favicon.svg
+├── src/
+│   ├── components/
+│   │   ├── ConfigStep.tsx
+│   │   ├── PreviewExportStep.tsx
+│   │   ├── UploadStep.tsx
+│   │   └── slides/
+│   │       ├── SlideCornerCorto.tsx
+│   │       ├── SlideCuartos.tsx
+│   │       ├── SlideFrame.tsx
+│   │       ├── SlideResumen.tsx
+│   │       └── slideTheme.ts
+│   ├── data/
+│   │   └── sampleMatch.ts
+│   ├── utils/
+│   │   └── parser.ts
+│   ├── App.tsx
+│   ├── index.css
+│   ├── main.tsx
+│   └── types.ts
+├── .github/workflows/
+│   ├── ci.yml
+│   └── deploy-pages.yml
+├── netlify.toml
+├── vercel.json
+└── vite.config.ts
+```
+
+## Desarrollo local
+
+Requisitos: **Node.js >= 20**.
+
+```bash
+npm install
+npm run dev      # Servidor de desarrollo en http://localhost:5173
+npm run check    # Verificación de tipos TypeScript (tsc -b)
+npm run build    # Build de producción en dist/
+npm run preview  # Vista previa local del build de producción
+```
+
+## Subir a GitHub
+
+> En este equipo `git` no está instalado aún en el `PATH`. Si necesitás instalarlo en Windows, podés usar [git-scm.com/download/win](https://git-scm.com/download/win) o `winget install --id Git.Git -e`.
+
+Una vez que tengas `git` disponible:
+
+```bash
+git init -b main
+git add .
+git commit -m "feat: initial CorteStats app"
+gh repo create CorteStats --public --source=. --remote=origin --push
+```
+
+*(También podés crear el repositorio manualmente en GitHub y luego ejecutar `git remote add origin <URL>` y `git push -u origin main`.)*
+
+## Deploy
+
+### Vercel (recomendado)
+Incluye [vercel.json](vercel.json) preconfigurado.
+1. Importá el repositorio desde [vercel.com/new](https://vercel.com/new).
+2. Vercel detecta automáticamente Vite (`npm run build`, salida `dist`).
+3. Hacé clic en **Deploy**.
+
+### Netlify
+Incluye [netlify.toml](netlify.toml) preconfigurado con Node 22 y redirect SPA.
+1. Importá el repositorio desde [app.netlify.com/start](https://app.netlify.com/start).
+2. Confirmá el build (`npm run build`, publish `dist`).
+3. Hacé clic en **Deploy site**.
+
+### GitHub Pages
+Incluye [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) (configurado con `VITE_BASE_PATH` automático para el sub-path del repositorio).
+1. En el repo de GitHub, andá a **Settings → Pages → Source** y elegí **GitHub Actions**.
+2. Andá a **Actions → Deploy to GitHub Pages → Run workflow**.
+3. *(Opcional)* Para desplegar automáticamente en cada push a `main`, agregá `push: { branches: [main] }` bajo `on:` en `deploy-pages.yml`.
