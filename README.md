@@ -43,6 +43,27 @@ Aplicación web **100% client-side** (React + Vite + TypeScript + Tailwind CSS) 
 └── vite.config.ts
 ```
 
+## Usar en tu computadora (100% local y sin internet)
+
+No necesitás depender de GitHub Pages:
+
+### Opción A: Doble clic en Windows (desde este proyecto)
+Hacé doble clic en **`Iniciar CorteStats.bat`** (o creale un acceso directo en el Escritorio). Levanta el servidor local en `http://localhost:4173/` y abre tu navegador automáticamente. Si ya está corriendo, solo abre otra pestaña sin duplicar procesos.
+
+### Opción B: Paquete portable (`v1.0.0`)
+1. Descargá `CorteStats-v1.0.0-local.zip` desde la sección **Releases** del repositorio.
+2. Descomprimí la carpeta en cualquier lugar de tu PC (solo requiere Node.js >= 20, sin `npm install`).
+3. Hacé doble clic en **`Iniciar CorteStats.bat`**.
+
+### Opción C: Instalar como app de escritorio (PWA)
+Una vez abierta en **Chrome** o **Edge** (`http://localhost:4173/`), hacé clic en el ícono de **Instalar CorteStats** en la barra de direcciones para abrirla como ventana independiente.
+
+### Comandos rápidos locales
+```bash
+npm run start:local   # Sirve dist/ en http://localhost:4173 y abre el navegador
+npm run build:local   # Recompila dist/ y abre la app local
+```
+
 ## Desarrollo local
 
 Requisitos: **Node.js >= 20**.
