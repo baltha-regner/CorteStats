@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Layers3, Moon, Sun } from 'lucide-react';
+import { Check, Layers3, Moon, Sun, X } from 'lucide-react';
 import { ConfigStep } from './components/ConfigStep';
 import { MatchArchiveBar } from './components/MatchArchiveBar';
 import { PreviewExportStep } from './components/PreviewExportStep';
@@ -97,6 +97,7 @@ export function App() {
   );
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [archiveNotice, setArchiveNotice] = useState<string | null>(null);
+  const [archiveExpandTick, setArchiveExpandTick] = useState(0);
 
   // Shared VideoCAT cloud archive state
   const [videoCatMatches, setVideoCatMatches] = useState<VideoCatMatch[]>([]);
@@ -345,7 +346,7 @@ export function App() {
     setArchiveNotice(msg);
     window.setTimeout(() => {
       setArchiveNotice((prev) => (prev === msg ? null : prev));
-    }, 3200);
+    }, 8000);
   };
 
   const handleSaveCurrentMatch = () => {
@@ -413,6 +414,7 @@ export function App() {
   const handlePublishedToVideoCat = (publishedMatch: VideoCatMatch) => {
     setActiveVideoCatMatchId(publishedMatch.id);
     setPublishModalState({ open: false, mode: 'publish' });
+    setArchiveExpandTick((n) => n + 1);
 
     const localRecord = buildCurrentMatchRecord(publishedMatch.id);
     if (localRecord) {
@@ -665,6 +667,7 @@ export function App() {
           }
           onLoadVideoCatMatch={handleOpenVideoCatMatch}
           onDeleteVideoCatMatch={handleDeleteVideoCatMatch}
+          forceExpandTick={archiveExpandTick}
         />
 
         <VideoCatPublishModal
@@ -683,8 +686,16 @@ export function App() {
         />
 
         {archiveNotice && (
-          <div className="border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-2.5 text-xs font-bold text-[#0A192F] dark:bg-[#22C55E]/18 dark:text-emerald-100">
-            {archiveNotice}
+          <div className="flex items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-2.5 text-xs font-bold text-[#0A192F] dark:bg-[#22C55E]/18 dark:text-emerald-100">
+            <span>{archiveNotice}</span>
+            <button
+              type="button"
+              onClick={() => setArchiveNotice(null)}
+              aria-label="Cerrar aviso"
+              className="shrink-0 cursor-pointer p-0.5 text-[#0A192F]/70 hover:text-[#0A192F] dark:text-emerald-100/70 dark:hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 

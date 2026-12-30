@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -16,6 +16,7 @@ import {
   parseDisplayDateToIso,
   signInVideoCat,
   signOutVideoCat,
+  translateFirestoreError,
   upsertVideoCatMatch,
   type VideoCatAuthState,
 } from '../services/videocatService';
@@ -90,17 +91,23 @@ export function VideoCatPublishModal({
   const [opponent, setOpponent] = useState<string>('');
   const [venueType, setVenueType] = useState<VideoCatVenueType>('Local');
   const [venue, setVenue] = useState<string>('');
+  const [youtubeUrl, setYoutubeUrl] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   const selectedExisting = useMemo(
     () => existingMatches.find((m) => m.id === selectedExistingId) ?? null,
     [existingMatches, selectedExistingId]
   );
 
-  // Initialize form whenever modal opens
+  // Initialize form ONLY when modal transitions from closed -> open
+  // (prevents Firestore onSnapshot updates from wiping edits or save errors)
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!justOpened) return;
+
     setAuthError(null);
     setSaveError(null);
 
@@ -118,6 +125,7 @@ export function VideoCatPublishModal({
       setOpponent(linked.opponent);
       setVenueType(linked.venueType);
       setVenue(linked.venue ?? '');
+      setYoutubeUrl(linked.video?.youtubeUrl ?? '');
       return;
     }
 
@@ -136,6 +144,7 @@ export function VideoCatPublishModal({
     setOpponent(metadata.teamBName || 'Rival');
     setVenueType('Local');
     setVenue('');
+    setYoutubeUrl('');
   }, [open, activeVideoCatMatchId, existingMatches, metadata, teams]);
 
   // Pre-fill form when switching target existing match
@@ -150,6 +159,7 @@ export function VideoCatPublishModal({
     setOpponent(target.opponent);
     setVenueType(target.venueType);
     setVenue(target.venue ?? '');
+    setYoutubeUrl(target.video?.youtubeUrl ?? '');
   };
 
   if (!open) return null;
@@ -215,16 +225,14 @@ export function VideoCatPublishModal({
         opponent,
         venueType,
         venue,
+        youtubeUrl,
         existingMatch: publishMode === 'update' ? selectedExisting : null,
       });
       await upsertVideoCatMatch(payload);
       onPublished(payload);
     } catch (err) {
-      setSaveError(
-        err instanceof Error
-          ? `No se pudo guardar en Firestore: ${err.message}`
-          : 'No se pudo guardar el partido en VideoCAT.'
-      );
+      console.error('[CorteStats -> VideoCAT]', err);
+      setSaveError(translateFirestoreError(err));
     } finally {
       setSaving(false);
     }
@@ -407,6 +415,20 @@ export function VideoCatPublishModal({
             </div>
           ) : (
             <form onSubmit={handlePublishSubmit} className="space-y-4">
+              {/* Session status strip */}
+              <div className="flex items-center justify-between gap-2 border border-[#0A192F]/15 bg-white px-3 py-1.5 text-[11px] dark:border-slate-700 dark:bg-[#0F1E36]">
+                <span className="truncate font-semibold text-[#0F172A]/75 tabular-nums-mono dark:text-slate-300">
+                  Admin: <strong className="text-[#0A192F] dark:text-[#F8FAFC]">{authState.user.email}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void signOutVideoCat()}
+                  className="shrink-0 cursor-pointer text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 underline hover:text-[#EF4444] dark:text-slate-400"
+                >
+                  Cambiar cuenta
+                </button>
+              </div>
+
               {/* New vs Update Toggle */}
               <div className="grid grid-cols-2 border-[1.5px] border-[#0A192F] bg-[#F4F6F8] dark:border-[#38BDF8]/55 dark:bg-[#091426]">
                 <button
@@ -559,6 +581,19 @@ export function VideoCatPublishModal({
                     onChange={(e) => setVenue(e.target.value)}
                     placeholder="Cancha Sintética CAT"
                     className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                    Enlace de video YouTube (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={youtubeUrl}
+                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... o ID de video"
+                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-semibold text-[#0A192F] outline-none tabular-nums-mono focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
                   />
                 </div>
               </div>

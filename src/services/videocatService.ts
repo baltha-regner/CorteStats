@@ -143,6 +143,52 @@ function translateAuthError(err: unknown): string {
   }
 }
 
+export function translateFirestoreError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code: unknown }).code)
+      : '';
+  const rawMessage =
+    err instanceof Error && err.message ? err.message : '';
+
+  switch (code) {
+    case 'permission-denied':
+      return `Permiso denegado por Firestore (${code}). Verificá que tu usuario esté listado en /admins/{uid} y que los datos cumplan las reglas.`;
+    case 'unauthenticated':
+      return `Tu sesión expiró (${code}). Volvé a iniciar sesión con tu cuenta Admin.`;
+    case 'unavailable':
+      return `Firestore no está disponible o la conexión fue bloqueada (${code}). Si usás VPN o bloqueador, probá desactivarlo temporalmente.`;
+    case 'deadline-exceeded':
+      return `Tiempo de espera agotado al conectar con Firestore (${code}). Revisá tu conexión o VPN e intentá de nuevo.`;
+    case 'failed-precondition':
+      return `Condición previa no cumplida en Firestore (${code}): ${rawMessage || 'revisá el estado del documento'}.`;
+    case 'invalid-argument':
+      return `Uno de los campos enviados no es válido para Firestore (${code}): ${rawMessage || 'revisá los datos'}.`;
+    default:
+      if (rawMessage && code) return `${rawMessage} (${code})`;
+      return rawMessage || 'No se pudo guardar el partido en VideoCAT.';
+  }
+}
+
+function normalizeOptionalYouTubeRef(input: string | undefined): string | undefined {
+  if (typeof input !== 'string') return undefined;
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed.slice(0, 500);
+  }
+  if (/^[a-zA-Z0-9_-]{6,80}$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (
+    /^(www\.)?(youtube\.com|youtu\.be|m\.youtube\.com)\//i.test(trimmed)
+  ) {
+    return `https://${trimmed}`.slice(0, 500);
+  }
+  return trimmed.slice(0, 500);
+}
+
 function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) {
     return value
@@ -358,9 +404,41 @@ export function subscribeVideoCatMatches(
 export async function upsertVideoCatMatch(match: VideoCatMatch): Promise<void> {
   const firestore = requireDb();
   const { id } = match;
+  if (!id.trim()) {
+    throw new Error('Falta el ID del partido para guardar en Firestore.');
+  }
+  if (!match.teamId.trim()) {
+    throw new Error('Falta la categoría CAT (teamId) del partido.');
+  }
+  if (!ISO_DATE_RE.test(match.date)) {
+    throw new Error(`Fecha inválida (${match.date}). Se esperaba formato YYYY-MM-DD.`);
+  }
+  if (!match.opponent.trim() || !match.tournament.trim() || !match.round.trim()) {
+    throw new Error('Completá rival, torneo y ronda antes de publicar en VideoCAT.');
+  }
+
   const payload = stripUndefined(match) as unknown as Record<string, unknown>;
   delete payload.source;
-  await setDoc(doc(firestore, MATCHES_COLLECTION, id), payload);
+
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      const err = new Error(
+        'No hubo respuesta de Firestore en 15 segundos. Revisá tu conexión a internet, VPN o bloqueador de anuncios.'
+      ) as Error & { code?: string };
+      err.code = 'deadline-exceeded';
+      reject(err);
+    }, 15000);
+  });
+
+  try {
+    await Promise.race([
+      setDoc(doc(firestore, MATCHES_COLLECTION, id), payload),
+      timeoutPromise,
+    ]);
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
 }
 
 export async function deleteVideoCatMatch(matchId: string): Promise<void> {
@@ -413,6 +491,7 @@ export interface BuildVideoCatMatchInput {
   opponent: string;
   venueType: VideoCatVenueType;
   venue?: string;
+  youtubeUrl?: string;
   existingMatch?: VideoCatMatch | null;
 }
 
@@ -428,6 +507,7 @@ export function buildVideoCatMatchPayload(
     opponent,
     venueType,
     venue,
+    youtubeUrl,
     existingMatch,
   } = input;
 
@@ -458,12 +538,10 @@ export function buildVideoCatMatchPayload(
         ).toUpperCase() || 'RIV';
 
   const shortSuffix = Math.random().toString(36).slice(2, 6);
+  const teamIdPrefix = validTeamId.slice(0, 8).replace(/-+$/, '') || 'cat';
   const id = existingMatch
     ? clampStr(existingMatch.id, 120)
-    : clampStr(
-        `cat-${validTeamId.slice(0, 8)}-${isoDate}-${shortSuffix}`,
-        120
-      );
+    : clampStr(`cat-${teamIdPrefix}-${isoDate}-${shortSuffix}`, 120);
 
   const scoreA = metadata.manualScoreOverride
     ? metadata.scoreA
@@ -493,17 +571,43 @@ export function buildVideoCatMatchPayload(
   // Strictly keep only keys allowed by VideoCAT firestore.rules isValidVideo
   const preservedVideo: VideoCatMatch['video'] = {};
   if (existingMatch?.video) {
-    if (existingMatch.video.youtubeUrl !== undefined) {
-      preservedVideo.youtubeUrl = existingMatch.video.youtubeUrl;
+    if (
+      typeof existingMatch.video.youtubeUrl === 'string' &&
+      existingMatch.video.youtubeUrl.trim()
+    ) {
+      preservedVideo.youtubeUrl = normalizeOptionalYouTubeRef(
+        existingMatch.video.youtubeUrl
+      );
     }
-    if (existingMatch.video.youtubePlaylistUrl !== undefined) {
-      preservedVideo.youtubePlaylistUrl = existingMatch.video.youtubePlaylistUrl;
+    if (
+      typeof existingMatch.video.youtubePlaylistUrl === 'string' &&
+      existingMatch.video.youtubePlaylistUrl.trim()
+    ) {
+      preservedVideo.youtubePlaylistUrl = normalizeOptionalYouTubeRef(
+        existingMatch.video.youtubePlaylistUrl
+      );
     }
-    if (existingMatch.video.driveFolderUrl !== undefined) {
-      preservedVideo.driveFolderUrl = existingMatch.video.driveFolderUrl;
+    if (
+      typeof existingMatch.video.driveFolderUrl === 'string' &&
+      existingMatch.video.driveFolderUrl.trim()
+    ) {
+      preservedVideo.driveFolderUrl = existingMatch.video.driveFolderUrl
+        .trim()
+        .slice(0, 500);
     }
-    if (existingMatch.video.label !== undefined) {
-      preservedVideo.label = existingMatch.video.label;
+    if (
+      typeof existingMatch.video.label === 'string' &&
+      existingMatch.video.label.trim()
+    ) {
+      preservedVideo.label = existingMatch.video.label.trim().slice(0, 160);
+    }
+  }
+  if (youtubeUrl !== undefined) {
+    const normalizedYt = normalizeOptionalYouTubeRef(youtubeUrl);
+    if (normalizedYt) {
+      preservedVideo.youtubeUrl = normalizedYt;
+    } else {
+      delete preservedVideo.youtubeUrl;
     }
   }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   Check,
@@ -42,6 +42,7 @@ interface MatchArchiveBarProps {
   onOpenAuthModal: () => void;
   onLoadVideoCatMatch: (match: VideoCatMatch) => void;
   onDeleteVideoCatMatch: (matchId: string) => Promise<void>;
+  forceExpandTick?: number;
 }
 
 export function MatchArchiveBar({
@@ -62,11 +63,19 @@ export function MatchArchiveBar({
   onOpenAuthModal,
   onLoadVideoCatMatch,
   onDeleteVideoCatMatch,
+  forceExpandTick = 0,
 }: MatchArchiveBarProps) {
   const [expanded, setExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'cloud' | 'local'>(
     isFirebaseConfigured ? 'cloud' : 'local'
   );
+
+  useEffect(() => {
+    if (forceExpandTick > 0) {
+      setExpanded(true);
+      setActiveTab('cloud');
+    }
+  }, [forceExpandTick]);
   const [teamFilter, setTeamFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
