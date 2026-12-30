@@ -24,22 +24,50 @@ export function SlideCuartos({
 }: SlideCuartosProps) {
   const palette = getSlidePalette(theme);
   const { teamA, teamB, peakQuarter } = stats;
-  const isEntriesMode = metadata.quartersMetric === 'entries';
+  const mode = metadata.quartersMetric;
+  const isPossession = mode === 'possession';
 
-  const seriesA = isEntriesMode
-    ? teamA.entriesByQuarter
-    : teamA.actionsByQuarter;
-  const seriesB = isEntriesMode
-    ? teamB.entriesByQuarter
-    : teamB.actionsByQuarter;
+  const seriesA = isPossession
+    ? teamA.recoveriesByQuarter
+    : mode === 'entries'
+      ? teamA.entriesByQuarter
+      : teamA.actionsByQuarter;
+  const seriesB = isPossession
+    ? teamA.turnoversByQuarter
+    : mode === 'entries'
+      ? teamB.entriesByQuarter
+      : teamB.actionsByQuarter;
 
-  const metricLabel = isEntriesMode ? 'INGRESOS AL ÁREA' : 'ACCIONES';
+  const metricLabel = isPossession
+    ? 'RECUP. VS PÉRD.'
+    : mode === 'entries'
+      ? 'INGRESOS AL ÁREA'
+      : 'ACCIONES';
+
+  const colorA = isPossession ? '#22C55E' : '#38BDF8';
+  const colorB = '#EF4444';
+  const legendA = isPossession
+    ? `RECUPERACIONES (${metadata.teamAName})`
+    : metadata.teamAName;
+  const legendB = isPossession
+    ? `PÉRDIDAS (${metadata.teamAName})`
+    : metadata.teamBName;
+
+  const badgeText = isPossession
+    ? `BAL: ${teamA.possessionBalance > 0 ? `+${teamA.possessionBalance}` : teamA.possessionBalance}`
+    : `▲ PICO: Q${peakQuarter}`;
+  const badgeBg = isPossession
+    ? teamA.possessionBalance >= 0
+      ? '#22C55E'
+      : '#EF4444'
+    : '#22C55E';
+  const badgeColor =
+    isPossession && teamA.possessionBalance < 0 ? '#FFFFFF' : '#0A192F';
 
   const rawMax = Math.max(...seriesA, ...seriesB, 4);
   const niceStep = rawMax <= 8 ? 2 : rawMax <= 16 ? 4 : rawMax <= 28 ? 5 : 10;
   const chartMax = Math.ceil(rawMax / niceStep) * niceStep;
 
-  // Big mobile-friendly SVG bar chart
   const chartWidth = 860;
   const chartHeight = 460;
   const padLeft = 44;
@@ -87,7 +115,7 @@ export function SlideCuartos({
         </span>
       </div>
 
-      {/* Compact Legend + Peak Badge */}
+      {/* Compact Legend + Peak/Balance Badge */}
       <div
         className="mb-[20px] flex items-center justify-between border-[1.5px] px-[22px] py-[14px]"
         style={{
@@ -95,38 +123,48 @@ export function SlideCuartos({
           backgroundColor: palette.cardBg,
         }}
       >
-        <div className="flex min-w-0 items-center gap-[26px]">
+        <div className="flex min-w-0 items-center gap-[22px]">
           <div className="flex min-w-0 items-center gap-[10px]">
             <span
-              className="inline-block h-[16px] w-[16px] shrink-0 border bg-[#38BDF8]"
-              style={{ borderColor: palette.barStroke }}
+              className="inline-block h-[16px] w-[16px] shrink-0 border"
+              style={{
+                backgroundColor: colorA,
+                borderColor: palette.barStroke,
+              }}
             />
             <span
-              className="truncate text-[18px] font-extrabold uppercase"
+              className="truncate text-[16px] font-extrabold uppercase"
               style={{ color: palette.textPrimary }}
             >
-              {metadata.teamAName}
+              {legendA}
             </span>
           </div>
           <div className="flex min-w-0 items-center gap-[10px]">
             <span
-              className="inline-block h-[16px] w-[16px] shrink-0 border bg-[#EF4444]"
-              style={{ borderColor: palette.barStroke }}
+              className="inline-block h-[16px] w-[16px] shrink-0 border"
+              style={{
+                backgroundColor: colorB,
+                borderColor: palette.barStroke,
+              }}
             />
             <span
-              className="truncate text-[18px] font-extrabold uppercase"
+              className="truncate text-[16px] font-extrabold uppercase"
               style={{ color: palette.textPrimary }}
             >
-              {metadata.teamBName}
+              {legendB}
             </span>
           </div>
         </div>
 
         <div
-          className="ml-[12px] shrink-0 border-[1.5px] bg-[#22C55E] px-[14px] py-[6px] text-[14px] font-bold tracking-[0.12em] text-[#0A192F] tabular-nums-mono"
-          style={{ borderColor: palette.barStroke }}
+          className="ml-[12px] shrink-0 border-[1.5px] px-[14px] py-[6px] text-[14px] font-bold tracking-[0.12em] tabular-nums-mono"
+          style={{
+            borderColor: palette.barStroke,
+            backgroundColor: badgeBg,
+            color: badgeColor,
+          }}
         >
-          ▲ PICO: Q{peakQuarter}
+          {badgeText}
         </div>
       </div>
 
@@ -145,7 +183,6 @@ export function SlideCuartos({
           className="overflow-visible"
           aria-label={`Gráfico comparativo de ${metricLabel} por cuartos`}
         >
-          {/* Minimal horizontal gridlines */}
           {ticks.map((tick) => {
             const y = yPos(tick);
             const isZero = tick === 0;
@@ -172,7 +209,7 @@ export function SlideCuartos({
             const xB = cx + barGap / 2;
             const hA = Math.max(0, (valA / chartMax) * plotH);
             const hB = Math.max(0, (valB / chartMax) * plotH);
-            const isPeak = idx + 1 === peakQuarter;
+            const isPeak = !isPossession && idx + 1 === peakQuarter;
 
             return (
               <g key={qLabel}>
@@ -196,7 +233,7 @@ export function SlideCuartos({
                   y={yPos(valA)}
                   width={barW}
                   height={hA}
-                  fill="#38BDF8"
+                  fill={colorA}
                   stroke={palette.barStroke}
                   strokeWidth="1.5"
                 />
@@ -217,7 +254,7 @@ export function SlideCuartos({
                   y={yPos(valB)}
                   width={barW}
                   height={hB}
-                  fill="#EF4444"
+                  fill={colorB}
                   stroke={palette.barStroke}
                   strokeWidth="1.5"
                 />
@@ -254,9 +291,16 @@ export function SlideCuartos({
       <section className="grid grid-cols-4 gap-[16px]">
         {QUARTER_LABELS.map((qLabel, idx) => {
           const diff = seriesA[idx] - seriesB[idx];
-          const isPeak = idx + 1 === peakQuarter;
-          const badge =
-            diff === 0
+          const isHighlight = isPossession
+            ? diff > 0
+            : idx + 1 === peakQuarter;
+          const badge = isPossession
+            ? diff === 0
+              ? { text: '=', bg: palette.parityBg, color: palette.parityText }
+              : diff > 0
+                ? { text: `+${diff}`, bg: '#22C55E', color: '#0A192F' }
+                : { text: `${diff}`, bg: '#EF4444', color: '#FFFFFF' }
+            : diff === 0
               ? { text: '=', bg: palette.parityBg, color: palette.parityText }
               : diff > 0
                 ? { text: `A +${diff}`, bg: '#38BDF8', color: '#0A192F' }
@@ -269,12 +313,12 @@ export function SlideCuartos({
           return (
             <div
               key={qLabel}
-              className="flex flex-col items-center justify-center gap-[12px] py-[22px] px-[14px]"
+              className="flex flex-col items-center justify-center gap-[12px] px-[14px] py-[22px]"
               style={{
                 backgroundColor: palette.cardBg,
                 borderStyle: 'solid',
-                borderColor: isPeak ? '#22C55E' : palette.borderStrong,
-                borderWidth: isPeak ? '2.5px' : '1.5px',
+                borderColor: isHighlight ? '#22C55E' : palette.borderStrong,
+                borderWidth: isHighlight ? '2.5px' : '1.5px',
               }}
             >
               <span

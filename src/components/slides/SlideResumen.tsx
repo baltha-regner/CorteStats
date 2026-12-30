@@ -21,6 +21,7 @@ interface KpiRowProps {
   displayA?: string;
   displayB?: string;
   highlightColor?: string;
+  compact?: boolean;
   palette: SlidePalette;
   isLast?: boolean;
 }
@@ -32,6 +33,7 @@ function KpiRow({
   displayA,
   displayB,
   highlightColor,
+  compact,
   palette,
   isLast,
 }: KpiRowProps) {
@@ -41,7 +43,7 @@ function KpiRow({
 
   return (
     <div
-      className="py-[18px]"
+      className={compact ? 'py-[14px]' : 'py-[18px]'}
       style={{
         borderBottom: isLast ? 'none' : `1.5px solid ${palette.borderLight}`,
       }}
@@ -105,6 +107,11 @@ export function SlideResumen({
   const displayScoreB = metadata.manualScoreOverride
     ? metadata.scoreB
     : teamB.goals;
+  const hasPossession = teamA.recoveries + teamA.turnovers > 0;
+  const balanceText =
+    teamA.possessionBalance > 0
+      ? `+${teamA.possessionBalance}`
+      : `${teamA.possessionBalance}`;
 
   return (
     <SlideFrame
@@ -240,18 +247,21 @@ export function SlideResumen({
           label="Ingresos al Área"
           valueA={teamA.circleEntries}
           valueB={teamB.circleEntries}
+          compact={hasPossession}
           palette={palette}
         />
         <KpiRow
           label="Tiros al Arco"
           valueA={teamA.shots}
           valueB={teamB.shots}
+          compact={hasPossession}
           palette={palette}
         />
         <KpiRow
           label="Córners Cortos"
           valueA={teamA.penaltyCorners}
           valueB={teamB.penaltyCorners}
+          compact={hasPossession}
           palette={palette}
         />
         <KpiRow
@@ -261,9 +271,44 @@ export function SlideResumen({
           displayA={`${teamA.penaltyCornerEffectiveness}%`}
           displayB={`${teamB.penaltyCornerEffectiveness}%`}
           highlightColor="#22C55E"
+          compact={hasPossession}
           palette={palette}
-          isLast
+          isLast={!hasPossession}
         />
+
+        {hasPossession && (
+          <div
+            className="mt-[10px] flex items-center justify-between border-t-[1.5px] pt-[16px] tabular-nums-mono"
+            style={{ borderColor: palette.borderMedium }}
+          >
+            <span
+              className="text-[14px] font-bold uppercase tracking-[0.1em]"
+              style={{ color: palette.textMuted }}
+            >
+              EQUIPO PROPIO
+            </span>
+            <div className="flex items-center gap-[22px] text-[20px] font-extrabold">
+              <span className="text-[#22C55E]">
+                REC. {teamA.recoveries}
+              </span>
+              <span className="text-[#EF4444]">
+                PÉR. {teamA.turnovers}
+              </span>
+              <span
+                className="px-[12px] py-[4px] text-[18px]"
+                style={{
+                  backgroundColor:
+                    teamA.possessionBalance >= 0
+                      ? 'rgba(34, 197, 94, 0.2)'
+                      : 'rgba(239, 68, 68, 0.2)',
+                  color: palette.textPrimary,
+                }}
+              >
+                BAL. {balanceText}
+              </span>
+            </div>
+          </div>
+        )}
       </section>
     </SlideFrame>
   );

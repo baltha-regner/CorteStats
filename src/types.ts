@@ -88,7 +88,9 @@ export type MetricKey =
   | 'penaltyCorner'
   | 'circleEntry'
   | 'shot'
-  | 'card';
+  | 'card'
+  | 'recovery'
+  | 'turnover';
 
 export interface MetricDefinition {
   key: MetricKey;
@@ -134,7 +136,31 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
     description: 'Sanciones disciplinarias (verde, amarilla o roja).',
     accent: '#EF4444',
   },
+  {
+    key: 'recovery',
+    label: 'Recuperación',
+    shortLabel: 'REC',
+    description: 'Recuperaciones de pelota del equipo propio.',
+    accent: '#22C55E',
+  },
+  {
+    key: 'turnover',
+    label: 'Pérdida',
+    shortLabel: 'PÉR',
+    description: 'Pérdidas de posesión del equipo propio.',
+    accent: '#EF4444',
+  },
 ];
+
+export interface ColumnMapping {
+  category: string;
+  team: string;
+  time: string;
+  quarter: string;
+  execution: string;
+  outcome: string;
+  blockType: string;
+}
 
 export interface RawEvent {
   id: string;
@@ -143,14 +169,23 @@ export interface RawEvent {
   timeSeconds: number;
   quarter: Quarter;
   descriptors: string[];
+  execution?: string;
+  outcome?: string;
+  blockType?: string;
 }
 
 export interface ParsedDataset {
   fileName: string;
-  format: 'csv' | 'xml' | 'sample';
+  format: 'csv' | 'xml' | 'xlsx' | 'sample' | 'json' | 'videocat';
   events: RawEvent[];
   uniqueCategories: string[];
   uniqueTeams: string[];
+  columns?: string[];
+  sheetNames?: string[];
+  activeSheet?: string;
+  rawRows?: Record<string, string>[];
+  columnMapping?: ColumnMapping;
+  workbookData?: ArrayBuffer;
 }
 
 export type TagMapping = Record<MetricKey, string[]>;
@@ -169,13 +204,29 @@ export interface MatchMetadata {
   tournament: string;
   matchDate: string;
   footerHandle: string;
-  quartersMetric: 'entries' | 'actions';
+  quartersMetric: 'entries' | 'actions' | 'possession';
 }
 
 export interface CardBreakdown {
   green: number;
   yellow: number;
   red: number;
+}
+
+export interface TacticalCountItem {
+  label: string;
+  count: number;
+  pct: number;
+  goals: number;
+}
+
+export interface TacticalBreakdown {
+  executions: TacticalCountItem[];
+  outcomes: TacticalCountItem[];
+  blockTypes: TacticalCountItem[];
+  totalWithExecution: number;
+  totalWithOutcome: number;
+  totalWithBlockType: number;
 }
 
 export interface TeamMetrics {
@@ -194,6 +245,13 @@ export interface TeamMetrics {
   actionsByQuarter: [number, number, number, number];
   shotsByQuarter: [number, number, number, number];
   pcByQuarter: [number, number, number, number];
+  recoveries: number;
+  turnovers: number;
+  possessionBalance: number;
+  recoveryRate: number;
+  recoveriesByQuarter: [number, number, number, number];
+  turnoversByQuarter: [number, number, number, number];
+  tacticalBreakdown: TacticalBreakdown;
 }
 
 export interface MatchStats {
@@ -202,4 +260,132 @@ export interface MatchStats {
   totalEvents: number;
   peakQuarter: Quarter;
   quarterLeader: Array<'A' | 'B' | 'TIE'>;
+  tacticalBreakdown: TacticalBreakdown;
+}
+
+export type KpiItemKey =
+  | 'circleEntries'
+  | 'shots'
+  | 'penaltyCorners'
+  | 'penaltyCornerEffectiveness'
+  | 'cards'
+  | 'shotPerEntryRate';
+
+export type ChartSeriesKey =
+  | 'entries'
+  | 'actions'
+  | 'shots'
+  | 'penaltyCorners'
+  | 'possession';
+
+export type TacticalFieldKey = 'executions' | 'outcomes' | 'blockTypes';
+
+export type SlideBlockType =
+  | 'scoreboard'
+  | 'quarterGoals'
+  | 'kpis'
+  | 'areaSchematic'
+  | 'penaltyCorners'
+  | 'quartersChart'
+  | 'possession'
+  | 'tacticalList';
+
+export interface SlideBlockConfig {
+  id: string;
+  type: SlideBlockType;
+  kpiKeys?: KpiItemKey[];
+  chartSeries?: ChartSeriesKey;
+  showQuarterDeltas?: boolean;
+  tacticalField?: TacticalFieldKey;
+}
+
+export interface SlideLayoutConfig {
+  id: string;
+  title: string;
+  shortCode: string;
+  subtitle?: string;
+  blocks: SlideBlockConfig[];
+}
+
+export interface SavedMatchRecord {
+  schema: 'cortestats.match.v1';
+  id: string;
+  savedAt: string;
+  fileName: string;
+  format: ParsedDataset['format'];
+  metadata: MatchMetadata;
+  mapping: TagMapping;
+  teamAssignment: TeamAssignment;
+  columnMapping?: ColumnMapping;
+  events: RawEvent[];
+  videoCatMatchId?: string;
+  summary: {
+    scoreA: number;
+    scoreB: number;
+    totalEvents: number;
+  };
+}
+
+export type VideoCatVenueType = 'Local' | 'Visitante' | 'Neutral';
+
+export interface VideoCatTeam {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  division: string;
+  branch: 'Damas' | 'Caballeros' | 'Formativas' | 'Mixto';
+  coach?: string;
+  tournamentDefault: string;
+  order?: number;
+}
+
+export interface VideoCatQuarterScore {
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'SO';
+  cat: number;
+  rival: number;
+}
+
+export interface VideoCatTeamMatchStats {
+  circleEntries: number;
+  shotsOnGoal: number;
+  penaltyCorners: {
+    converted: number;
+    total: number;
+  };
+  possessionPct?: number;
+  recoveries?: number;
+  cards?: CardBreakdown;
+}
+
+export interface VideoCatMatch {
+  id: string;
+  teamId: string;
+  date: string; // ISO YYYY-MM-DD
+  tournament: string;
+  round: string;
+  opponent: string;
+  opponentShort?: string;
+  venueType: VideoCatVenueType;
+  venue?: string;
+  score: {
+    cat: number;
+    rival: number;
+  };
+  quarters: VideoCatQuarterScore[];
+  stats: {
+    cat: VideoCatTeamMatchStats;
+    rival: VideoCatTeamMatchStats;
+  };
+  video: {
+    youtubeUrl?: string;
+    youtubePlaylistUrl?: string;
+    driveFolderUrl?: string;
+    label?: string;
+  };
+  clips: Array<Record<string, unknown>>;
+  analystNotes: Array<Record<string, unknown>>;
+  analyst?: string;
+  season?: string;
+  cortestatsVersion?: string;
 }

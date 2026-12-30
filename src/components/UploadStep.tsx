@@ -4,19 +4,23 @@ import {
   CheckCircle2,
   Download,
   FileCode2,
+  FileJson2,
   FileSpreadsheet,
+  Layers,
   Play,
   RefreshCw,
   Upload,
 } from 'lucide-react';
 import { SAMPLE_MATCH_CSV, SAMPLE_MATCH_XML } from '../data/sampleMatch';
 import type { ParsedDataset } from '../types';
+import { exportSampleXlsx } from '../utils/parser';
 
 interface UploadStepProps {
   dataset: ParsedDataset | null;
   error: string | null;
   onFileSelected: (file: File) => void;
   onLoadSample: () => void;
+  onSheetChange: (sheetName: string) => void;
   onReset: () => void;
 }
 
@@ -37,6 +41,7 @@ export function UploadStep({
   error,
   onFileSelected,
   onLoadSample,
+  onSheetChange,
   onReset,
 }: UploadStepProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -84,7 +89,7 @@ export function UploadStep({
               Carga de datos
             </h2>
             <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
-              CSV (PAPAPARSE) · XML (LONGOMATCH / DOMPARSER)
+              EXCEL (.XLSX / .XLS) · CSV · XML (LONGOMATCH) · JSON (CORTESTATS)
             </p>
           </div>
         </div>
@@ -101,7 +106,7 @@ export function UploadStep({
       </div>
 
       <div className="p-6">
-        <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
           {/* Drag & Drop Zone */}
           <div
             onDragOver={handleDragOver}
@@ -125,7 +130,7 @@ export function UploadStep({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xml,text/csv,text/xml,application/xml"
+              accept=".xlsx,.xls,.csv,.xml,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/xml,application/xml,application/json"
               onChange={handleInputChange}
               className="hidden"
             />
@@ -140,8 +145,10 @@ export function UploadStep({
             </div>
             <p className="text-sm font-bold text-[#0A192F] dark:text-[#F8FAFC]">
               Arrastrá tu archivo{' '}
-              <span className="tabular-nums-mono">.csv</span> o{' '}
-              <span className="tabular-nums-mono">.xml</span> acá
+              <span className="tabular-nums-mono">.xlsx</span>,{' '}
+              <span className="tabular-nums-mono">.csv</span>,{' '}
+              <span className="tabular-nums-mono">.xml</span> o{' '}
+              <span className="tabular-nums-mono">.json</span> acá
             </p>
             <p className="mt-1 text-xs text-[#0F172A]/65 dark:text-slate-300">
               o hacé clic para seleccionar desde tu equipo · procesamiento 100%
@@ -150,11 +157,19 @@ export function UploadStep({
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold tracking-wider text-[#0A192F]/60 tabular-nums-mono dark:text-slate-300">
               <span className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 dark:border-slate-600 dark:bg-[#0F1E36]">
                 <FileSpreadsheet className="h-3 w-3 text-[#22C55E]" />
-                CSV / Excel
+                Excel .xlsx / .xls
+              </span>
+              <span className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 dark:border-slate-600 dark:bg-[#0F1E36]">
+                <FileSpreadsheet className="h-3 w-3 text-[#38BDF8]" />
+                CSV
               </span>
               <span className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 dark:border-slate-600 dark:bg-[#0F1E36]">
                 <FileCode2 className="h-3 w-3 text-[#38BDF8]" />
                 XML / LongoMatch
+              </span>
+              <span className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 dark:border-slate-600 dark:bg-[#0F1E36]">
+                <FileJson2 className="h-3 w-3 text-[#22C55E]" />
+                JSON (VideoCat)
               </span>
             </div>
           </div>
@@ -170,8 +185,9 @@ export function UploadStep({
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#0F172A]/70 dark:text-slate-300">
                 Cargá un partido realista de 4×15 min (
-                <strong>Lomas Athletic 3–2 GEBA</strong>) con ingresos al área,
-                tiros, córners cortos y tarjetas.
+                <strong>Lomas Athletic 3–2 GEBA</strong>) con columnas de{' '}
+                <strong>Ejecución</strong>, <strong>Resultado</strong> y{' '}
+                <strong>Bloqueo</strong>.
               </p>
             </div>
 
@@ -185,7 +201,17 @@ export function UploadStep({
                 Cargar partido de ejemplo
               </button>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportSampleXlsx(SAMPLE_MATCH_CSV, 'cortestats-ejemplo.xlsx')
+                  }
+                  className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#22C55E]"
+                >
+                  <Download className="h-3 w-3 text-[#22C55E]" />
+                  XLSX
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -198,7 +224,7 @@ export function UploadStep({
                   className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
                 >
                   <Download className="h-3 w-3" />
-                  Bajar CSV
+                  CSV
                 </button>
                 <button
                   type="button"
@@ -212,7 +238,7 @@ export function UploadStep({
                   className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
                 >
                   <Download className="h-3 w-3" />
-                  Bajar XML
+                  XML
                 </button>
               </div>
             </div>
@@ -230,21 +256,44 @@ export function UploadStep({
         {/* Loaded Dataset Summary Strip */}
         {dataset && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/10 px-4 py-3 dark:bg-[#22C55E]/15">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
               <span className="text-xs font-bold text-[#0A192F] dark:text-[#F8FAFC]">
                 {dataset.fileName}
               </span>
               <span className="border border-[#0A192F] bg-[#0A192F] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white tabular-nums-mono dark:border-[#22C55E] dark:bg-[#22C55E] dark:text-[#0A192F]">
                 {dataset.format === 'sample'
-                  ? 'DEMO CSV'
+                  ? 'DEMO'
                   : dataset.format.toUpperCase()}
               </span>
+
+              {/* Multi-sheet Excel selector */}
+              {dataset.sheetNames && dataset.sheetNames.length > 1 && (
+                <label className="ml-1 inline-flex items-center gap-1.5 border border-[#0A192F]/30 bg-white px-2 py-0.5 text-[11px] font-bold text-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC]">
+                  <Layers className="h-3 w-3 text-[#38BDF8]" />
+                  <span className="uppercase tracking-wider opacity-70">
+                    Hoja:
+                  </span>
+                  <select
+                    value={dataset.activeSheet}
+                    onChange={(e) => onSheetChange(e.target.value)}
+                    className="cursor-pointer bg-transparent font-bold outline-none dark:bg-[#0F1E36]"
+                  >
+                    {dataset.sheetNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
+
             <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#0F172A]/80 tabular-nums-mono dark:text-slate-200">
               <span>{dataset.events.length} EVENTOS</span>
               <span>{dataset.uniqueCategories.length} ETIQUETAS</span>
               <span>{dataset.uniqueTeams.length} EQUIPOS</span>
+              {dataset.columns && <span>{dataset.columns.length} COLUMNAS</span>}
             </div>
           </div>
         )}

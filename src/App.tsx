@@ -1,25 +1,52 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Layers3, Moon, Sun } from 'lucide-react';
 import { ConfigStep } from './components/ConfigStep';
+import { MatchArchiveBar } from './components/MatchArchiveBar';
 import { PreviewExportStep } from './components/PreviewExportStep';
 import { UploadStep } from './components/UploadStep';
+import { VideoCatPublishModal } from './components/VideoCatPublishModal';
 import { SAMPLE_MATCH_CSV } from './data/sampleMatch';
+import { isFirebaseConfigured } from './lib/firebase';
+import {
+  DEFAULT_VIDEOCAT_TEAMS,
+  deleteVideoCatMatch,
+  restoreCorteStatsFromVideoCat,
+  subscribeVideoCatAuth,
+  subscribeVideoCatMatches,
+  subscribeVideoCatTeams,
+  type VideoCatAuthState,
+} from './services/videocatService';
 import {
   FORMAT_SPECS,
+  type ColumnMapping,
   type ExportFormat,
   type MatchMetadata,
   type MetricKey,
   type ParsedDataset,
+  type SavedMatchRecord,
   type TagMapping,
   type TeamAssignment,
   type ThemeMode,
+  type VideoCatMatch,
+  type VideoCatTeam,
 } from './types';
+import {
+  datasetFromSavedRecord,
+  deleteMatchRecord,
+  exportMatchJson,
+  loadSavedMatches,
+  MATCH_SCHEMA_VERSION,
+  parseMatchJson,
+  saveMatchRecord,
+} from './utils/matchStorage';
 import {
   autoDetectMapping,
   autoDetectTeams,
   computeMatchStats,
   parseCsvContent,
+  parseExcelArrayBuffer,
   parseXmlContent,
+  reparseTabularDataset,
 } from './utils/parser';
 
 const DEFAULT_METADATA: MatchMetadata = {
@@ -40,6 +67,8 @@ const EMPTY_MAPPING: TagMapping = {
   circleEntry: [],
   shot: [],
   card: [],
+  recovery: [],
+  turnover: [],
 };
 
 const THEME_STORAGE_KEY = 'cortestats-theme';
@@ -63,6 +92,55 @@ export function App() {
     teamB: 'GEBA',
   });
   const [metadata, setMetadata] = useState<MatchMetadata>(DEFAULT_METADATA);
+  const [savedMatches, setSavedMatches] = useState<SavedMatchRecord[]>(() =>
+    loadSavedMatches()
+  );
+  const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
+  const [archiveNotice, setArchiveNotice] = useState<string | null>(null);
+
+  // Shared VideoCAT cloud archive state
+  const [videoCatMatches, setVideoCatMatches] = useState<VideoCatMatch[]>([]);
+  const [videoCatTeams, setVideoCatTeams] = useState<VideoCatTeam[]>(
+    DEFAULT_VIDEOCAT_TEAMS
+  );
+  const [videoCatAuth, setVideoCatAuth] = useState<VideoCatAuthState>({
+    user: null,
+    isAdmin: false,
+    loading: isFirebaseConfigured,
+  });
+  const [activeVideoCatMatchId, setActiveVideoCatMatchId] = useState<
+    string | null
+  >(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [publishModalState, setPublishModalState] = useState<{
+    open: boolean;
+    mode: 'publish' | 'auth';
+  }>({ open: false, mode: 'publish' });
+
+  useEffect(() => {
+    if (!isFirebaseConfigured) return;
+
+    const unsubAuth = subscribeVideoCatAuth(setVideoCatAuth);
+    const unsubTeams = subscribeVideoCatTeams(
+      (teams) => setVideoCatTeams(teams),
+      () => {
+        // Keep DEFAULT_VIDEOCAT_TEAMS fallback silently
+      }
+    );
+    const unsubMatches = subscribeVideoCatMatches(
+      (matches) => {
+        setCloudError(null);
+        setVideoCatMatches(matches);
+      },
+      (err) => setCloudError(err.message)
+    );
+
+    return () => {
+      unsubAuth();
+      unsubTeams();
+      unsubMatches();
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -89,6 +167,8 @@ export function App() {
     setParseError(null);
     setMapping(detectedMapping);
     setTeamAssignment(detectedTeams);
+    setActiveMatchId(null);
+    setActiveVideoCatMatchId(null);
     setMetadata((prev) => ({
       ...prev,
       teamAName: metaOverrides?.teamAName ?? detectedTeams.teamA,
@@ -103,20 +183,34 @@ export function App() {
     setParseError(null);
     const lowerName = file.name.toLowerCase();
     try {
-      const text = await file.text();
-      if (lowerName.endsWith('.xml')) {
+      if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls')) {
+        const buffer = await file.arrayBuffer();
+        const parsed = parseExcelArrayBuffer(buffer, file.name);
+        applyDataset(parsed, {
+          tournament: 'TORNEO OFICIAL · ANÁLISIS TÁCTICO',
+        });
+      } else if (lowerName.endsWith('.json')) {
+        const text = await file.text();
+        const record = parseMatchJson(text);
+        handleLoadSavedMatch(record);
+        setArchiveNotice(
+          `Partido importado desde JSON (${record.metadata.teamAName} vs ${record.metadata.teamBName}).`
+        );
+      } else if (lowerName.endsWith('.xml')) {
+        const text = await file.text();
         const parsed = parseXmlContent(text, file.name);
         applyDataset(parsed, {
           tournament: 'TORNEO OFICIAL · ANÁLISIS TÁCTICO',
         });
       } else if (lowerName.endsWith('.csv') || lowerName.endsWith('.txt')) {
+        const text = await file.text();
         const parsed = parseCsvContent(text, file.name, 'csv');
         applyDataset(parsed, {
           tournament: 'TORNEO OFICIAL · ANÁLISIS TÁCTICO',
         });
       } else {
         setParseError(
-          'Formato no soportado. Subí un archivo .csv o .xml exportado desde tu software de videoanálisis.'
+          'Formato no soportado. Subí un archivo .xlsx, .xls, .csv, .xml o .json.'
         );
       }
     } catch (err) {
@@ -124,6 +218,42 @@ export function App() {
         err instanceof Error
           ? err.message
           : 'Ocurrió un error inesperado al procesar el archivo.'
+      );
+    }
+  };
+
+  const handleSheetChange = (sheetName: string) => {
+    if (!dataset?.workbookData) return;
+    try {
+      const parsed = parseExcelArrayBuffer(
+        dataset.workbookData,
+        dataset.fileName,
+        sheetName
+      );
+      applyDataset(parsed);
+    } catch (err) {
+      setParseError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo leer la hoja seleccionada.'
+      );
+    }
+  };
+
+  const handleColumnMappingChange = (patch: Partial<ColumnMapping>) => {
+    if (!dataset?.columnMapping) return;
+    try {
+      const nextColumns: ColumnMapping = {
+        ...dataset.columnMapping,
+        ...patch,
+      };
+      const reparsed = reparseTabularDataset(dataset, nextColumns);
+      applyDataset(reparsed);
+    } catch (err) {
+      setParseError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el mapeo de columnas.'
       );
     }
   };
@@ -162,6 +292,154 @@ export function App() {
     setDataset(null);
     setParseError(null);
     setMapping(EMPTY_MAPPING);
+    setActiveMatchId(null);
+    setActiveVideoCatMatchId(null);
+  };
+
+  const buildCurrentMatchRecord = (
+    overrideVideoCatId?: string | null
+  ): SavedMatchRecord | null => {
+    if (!dataset || !stats) return null;
+    const scoreA = metadata.manualScoreOverride
+      ? metadata.scoreA
+      : stats.teamA.goals;
+    const scoreB = metadata.manualScoreOverride
+      ? metadata.scoreB
+      : stats.teamB.goals;
+    const linkedVcId =
+      overrideVideoCatId !== undefined
+        ? overrideVideoCatId ?? undefined
+        : activeVideoCatMatchId ?? undefined;
+
+    return {
+      schema: MATCH_SCHEMA_VERSION,
+      id: activeMatchId ?? `match-${Date.now().toString(36)}`,
+      savedAt: new Date().toISOString(),
+      fileName: dataset.fileName,
+      format: dataset.format,
+      metadata: { ...metadata },
+      mapping: {
+        goal: [...mapping.goal],
+        penaltyCorner: [...mapping.penaltyCorner],
+        circleEntry: [...mapping.circleEntry],
+        shot: [...mapping.shot],
+        card: [...mapping.card],
+        recovery: [...mapping.recovery],
+        turnover: [...mapping.turnover],
+      },
+      teamAssignment: { ...teamAssignment },
+      columnMapping: dataset.columnMapping
+        ? { ...dataset.columnMapping }
+        : undefined,
+      events: dataset.events,
+      videoCatMatchId: linkedVcId,
+      summary: {
+        scoreA,
+        scoreB,
+        totalEvents: stats.totalEvents,
+      },
+    };
+  };
+
+  const showArchiveNotice = (msg: string) => {
+    setArchiveNotice(msg);
+    window.setTimeout(() => {
+      setArchiveNotice((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const handleSaveCurrentMatch = () => {
+    const record = buildCurrentMatchRecord();
+    if (!record) return;
+    const next = saveMatchRecord(record);
+    setSavedMatches(next);
+    setActiveMatchId(record.id);
+    showArchiveNotice(
+      `Guardado en el historial local: ${record.metadata.teamAName} ${record.summary.scoreA}–${record.summary.scoreB} ${record.metadata.teamBName}.`
+    );
+  };
+
+  const handleExportCurrentMatchJson = () => {
+    const record = buildCurrentMatchRecord();
+    if (!record) return;
+    exportMatchJson(record);
+    showArchiveNotice(
+      `JSON exportado (schema ${MATCH_SCHEMA_VERSION}) listo para VideoCat.`
+    );
+  };
+
+  const handleLoadSavedMatch = (record: SavedMatchRecord) => {
+    const restoredDataset = datasetFromSavedRecord(record);
+    setDataset(restoredDataset);
+    setParseError(null);
+    setMapping(record.mapping);
+    setTeamAssignment(record.teamAssignment);
+    setMetadata(record.metadata);
+    setActiveMatchId(record.id);
+    setActiveVideoCatMatchId(record.videoCatMatchId ?? null);
+    showArchiveNotice(
+      `Partido abierto: ${record.metadata.teamAName} vs ${record.metadata.teamBName}.`
+    );
+  };
+
+  const handleDeleteSavedMatch = (id: string) => {
+    const next = deleteMatchRecord(id);
+    setSavedMatches(next);
+    if (activeMatchId === id) {
+      setActiveMatchId(null);
+    }
+  };
+
+  const handleOpenVideoCatMatch = (match: VideoCatMatch) => {
+    const restored = restoreCorteStatsFromVideoCat(
+      match,
+      videoCatTeams,
+      savedMatches
+    );
+    setDataset(restored.dataset);
+    setParseError(null);
+    setMapping(restored.mapping);
+    setTeamAssignment(restored.teamAssignment);
+    setMetadata(restored.metadata);
+    setActiveMatchId(restored.localRecordId);
+    setActiveVideoCatMatchId(match.id);
+    showArchiveNotice(
+      restored.fromLocalFullCopy
+        ? `Abierto desde copia local vinculada (+eventos completos): ${restored.metadata.teamAName} vs ${match.opponent}.`
+        : `Abierto desde VideoCAT (nube): ${restored.metadata.teamAName} ${match.score.cat}–${match.score.rival} ${match.opponent}.`
+    );
+  };
+
+  const handlePublishedToVideoCat = (publishedMatch: VideoCatMatch) => {
+    setActiveVideoCatMatchId(publishedMatch.id);
+    setPublishModalState({ open: false, mode: 'publish' });
+
+    const localRecord = buildCurrentMatchRecord(publishedMatch.id);
+    if (localRecord) {
+      const next = saveMatchRecord(localRecord);
+      setSavedMatches(next);
+      setActiveMatchId(localRecord.id);
+    }
+
+    showArchiveNotice(
+      `Sincronizado con VideoCAT: ${publishedMatch.opponent} (${publishedMatch.score.cat}–${publishedMatch.score.rival}) · ${publishedMatch.date}.`
+    );
+  };
+
+  const handleDeleteVideoCatMatch = async (matchId: string) => {
+    try {
+      await deleteVideoCatMatch(matchId);
+      if (activeVideoCatMatchId === matchId) {
+        setActiveVideoCatMatchId(null);
+      }
+      showArchiveNotice('Partido eliminado de la base compartida de VideoCAT.');
+    } catch (err) {
+      setCloudError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo eliminar el partido de Firestore.'
+      );
+    }
   };
 
   const handleToggleTag = (metric: MetricKey, category: string) => {
@@ -364,12 +642,59 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-[1440px] space-y-8 px-5 py-8 sm:px-8">
+        {/* Shared VideoCAT + Local Match Archive Bar */}
+        <MatchArchiveBar
+          matches={savedMatches}
+          activeMatchId={activeMatchId}
+          canSave={Boolean(dataset && stats)}
+          onSaveCurrent={handleSaveCurrentMatch}
+          onExportCurrentJson={handleExportCurrentMatchJson}
+          onLoadMatch={handleLoadSavedMatch}
+          onExportMatchJson={exportMatchJson}
+          onDeleteMatch={handleDeleteSavedMatch}
+          videoCatMatches={videoCatMatches}
+          videoCatTeams={videoCatTeams}
+          videoCatAuth={videoCatAuth}
+          activeVideoCatMatchId={activeVideoCatMatchId}
+          cloudError={cloudError}
+          onOpenPublishModal={() =>
+            setPublishModalState({ open: true, mode: 'publish' })
+          }
+          onOpenAuthModal={() =>
+            setPublishModalState({ open: true, mode: 'auth' })
+          }
+          onLoadVideoCatMatch={handleOpenVideoCatMatch}
+          onDeleteVideoCatMatch={handleDeleteVideoCatMatch}
+        />
+
+        <VideoCatPublishModal
+          open={publishModalState.open}
+          mode={publishModalState.mode}
+          authState={videoCatAuth}
+          teams={videoCatTeams}
+          existingMatches={videoCatMatches}
+          activeVideoCatMatchId={activeVideoCatMatchId}
+          metadata={metadata}
+          stats={stats}
+          onClose={() =>
+            setPublishModalState((prev) => ({ ...prev, open: false }))
+          }
+          onPublished={handlePublishedToVideoCat}
+        />
+
+        {archiveNotice && (
+          <div className="border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-2.5 text-xs font-bold text-[#0A192F] dark:bg-[#22C55E]/18 dark:text-emerald-100">
+            {archiveNotice}
+          </div>
+        )}
+
         {/* Step 1: Upload / Load Demo */}
         <UploadStep
           dataset={dataset}
           error={parseError}
           onFileSelected={handleFileSelected}
           onLoadSample={handleLoadSample}
+          onSheetChange={handleSheetChange}
           onReset={handleReset}
         />
 
@@ -389,6 +714,7 @@ export function App() {
               onAutoMap={handleAutoMap}
               onTeamAssignmentChange={handleTeamAssignmentChange}
               onSwapTeams={handleSwapTeams}
+              onColumnMappingChange={handleColumnMappingChange}
             />
 
             <PreviewExportStep
@@ -410,12 +736,14 @@ export function App() {
             </h3>
             <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#0F172A]/65 dark:text-slate-300">
               Subí un archivo{' '}
-              <span className="font-bold tabular-nums-mono">.csv</span> o{' '}
-              <span className="font-bold tabular-nums-mono">.xml</span> en el
+              <span className="font-bold tabular-nums-mono">.xlsx</span>,{' '}
+              <span className="font-bold tabular-nums-mono">.csv</span>,{' '}
+              <span className="font-bold tabular-nums-mono">.xml</span> o{' '}
+              <span className="font-bold tabular-nums-mono">.json</span> en el
               Paso 1, o presioná{' '}
               <strong>&ldquo;Cargar partido de ejemplo&rdquo;</strong> para
-              habilitar el mapeo y generar el reporte completo en PDF (A4) y las
-              3 placas PNG livianas para celular.
+              habilitar el mapeo, armar tus placas PNG dinámicas y generar el
+              reporte completo en PDF (A4).
             </p>
           </section>
         )}
@@ -424,8 +752,8 @@ export function App() {
       {/* Minimal App Footer */}
       <footer className="mt-6 border-t border-[#0A192F]/15 bg-[#F4F6F8] py-5 dark:border-slate-800 dark:bg-[#0A192F]">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-5 text-[11px] font-semibold tracking-[0.1em] text-[#0F172A]/60 sm:px-8 tabular-nums-mono dark:text-slate-400">
-          <span>CORTESTATS // GENERADOR CLIENT-SIDE (SIN BACKEND)</span>
-          <span>PDF A4 COMPLETO · PNG WHATSAPP 3:4 / IG FEED 4:5 / HISTORIA 9:16</span>
+          <span>CORTESTATS // CONECTADO CON VIDEOCAT (FIREBASE FIRESTORE)</span>
+          <span>EXCEL .XLSX · CSV · XML · JSON · PDF A4 · PNG DINÁMICAS</span>
         </div>
       </footer>
     </div>

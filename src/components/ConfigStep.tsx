@@ -1,16 +1,19 @@
 import {
   ArrowLeftRight,
   BarChart3,
+  Columns3,
   RotateCcw,
   Sparkles,
   Tag,
 } from 'lucide-react';
 import {
   METRIC_DEFINITIONS,
+  type ColumnMapping,
   type MatchMetadata,
   type MatchStats,
   type MetricKey,
   type ParsedDataset,
+  type TacticalCountItem,
   type TagMapping,
   type TeamAssignment,
 } from '../types';
@@ -26,6 +29,71 @@ interface ConfigStepProps {
   onAutoMap: () => void;
   onTeamAssignmentChange: (patch: Partial<TeamAssignment>) => void;
   onSwapTeams: () => void;
+  onColumnMappingChange: (patch: Partial<ColumnMapping>) => void;
+}
+
+const COLUMN_FIELDS: Array<{
+  key: keyof ColumnMapping;
+  label: string;
+  accent: string;
+  allowEmpty: boolean;
+}> = [
+  { key: 'category', label: 'Evento / Categoría', accent: '#0A192F', allowEmpty: false },
+  { key: 'team', label: 'Equipo', accent: '#38BDF8', allowEmpty: true },
+  { key: 'time', label: 'Tiempo / Minuto', accent: '#0A192F', allowEmpty: true },
+  { key: 'quarter', label: 'Cuarto (Q1–Q4)', accent: '#0A192F', allowEmpty: true },
+  { key: 'execution', label: 'Ejecución', accent: '#38BDF8', allowEmpty: true },
+  { key: 'outcome', label: 'Resultado', accent: '#22C55E', allowEmpty: true },
+  { key: 'blockType', label: 'Tipo de Bloqueo', accent: '#EF4444', allowEmpty: true },
+];
+
+function BreakdownPreviewCard({
+  title,
+  accent,
+  total,
+  items,
+}: {
+  title: string;
+  accent: string;
+  total: number;
+  items: TacticalCountItem[];
+}) {
+  return (
+    <div className="border border-[#0A192F]/20 bg-[#F8FAFC] p-3 dark:border-slate-700 dark:bg-[#091426]">
+      <div className="mb-2 flex items-center justify-between border-b border-[#0A192F]/12 pb-1.5 dark:border-slate-700">
+        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A192F] dark:text-[#F8FAFC]">
+          <span
+            className="inline-block h-2.5 w-2.5"
+            style={{ backgroundColor: accent }}
+          />
+          {title}
+        </span>
+        <span className="text-[10px] font-bold text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+          {total} reg.
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="text-[11px] text-[#0F172A]/50 dark:text-slate-500">
+          Sin datos detectados. Elegí la columna arriba si tu planilla lo
+          incluye.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {items.slice(0, 6).map((item) => (
+            <span
+              key={item.label}
+              className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+            >
+              <span>{item.label}</span>
+              <strong className="text-[#38BDF8]">{item.count}</strong>
+              <span className="opacity-60">({item.pct}%)</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ConfigStep({
@@ -39,11 +107,16 @@ export function ConfigStep({
   onAutoMap,
   onTeamAssignmentChange,
   onSwapTeams,
+  onColumnMappingChange,
 }: ConfigStepProps) {
   const countEventsForMetric = (metric: MetricKey) => {
     const set = new Set(mapping[metric]);
     return dataset.events.filter((ev) => set.has(ev.category)).length;
   };
+
+  const hasTabularColumns = Boolean(
+    dataset.columns && dataset.columns.length > 0 && dataset.columnMapping
+  );
 
   return (
     <section
@@ -61,7 +134,7 @@ export function ConfigStep({
               Configuración y mapeo rápido
             </h2>
             <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
-              DATOS DEL PARTIDO · ETIQUETAS CSV/XML · SERIE Q1–Q4
+              DATOS DEL PARTIDO · COLUMNAS EXCEL/CSV · ETIQUETAS
             </p>
           </div>
         </div>
@@ -83,7 +156,7 @@ export function ConfigStep({
           <label className="block">
             <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
               <span className="inline-block h-2.5 w-2.5 bg-[#38BDF8]" />
-              Equipo A (Local)
+              Equipo A (Propio / Local)
             </span>
             <input
               type="text"
@@ -214,7 +287,100 @@ export function ConfigStep({
           </label>
         </div>
 
-        {/* Team Assignment Bar (when CSV/XML contains team values) */}
+        {/* Column Mapping for Excel / CSV spreadsheets */}
+        {hasTabularColumns && dataset.columns && dataset.columnMapping && (
+          <div className="border-t-[1.5px] border-[#0A192F]/15 pt-5 dark:border-slate-700">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Columns3 className="h-4 w-4 text-[#38BDF8]" />
+                <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#0A192F] dark:text-[#F8FAFC]">
+                  Mapeo de columnas de tu planilla
+                </h3>
+              </div>
+              <span className="text-[11px] text-[#0F172A]/60 dark:text-slate-400">
+                Ajustá qué columna corresponde a <strong>Ejecución</strong>,{' '}
+                <strong>Resultado</strong> y <strong>Tipo de Bloqueo</strong>.
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {COLUMN_FIELDS.map((field) => (
+                <label key={field.key} className="block">
+                  <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#0F172A]/75 tabular-nums-mono dark:text-slate-300">
+                    <span
+                      className="inline-block h-2 w-2"
+                      style={{ backgroundColor: field.accent }}
+                    />
+                    {field.label}
+                  </span>
+                  <select
+                    value={dataset.columnMapping?.[field.key] ?? ''}
+                    onChange={(e) =>
+                      onColumnMappingChange({ [field.key]: e.target.value })
+                    }
+                    className="w-full border-[1.5px] border-[#0A192F]/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                  >
+                    {field.allowEmpty && <option value="">(No usar)</option>}
+                    {dataset.columns?.map((col) => (
+                      <option key={col} value={col}>
+                        {col}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+
+            {/* Live Preview of how CorteStats reads Execution, Outcome & Block Type */}
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <BreakdownPreviewCard
+                title="Ejecución"
+                accent="#38BDF8"
+                total={stats.tacticalBreakdown.totalWithExecution}
+                items={stats.tacticalBreakdown.executions}
+              />
+              <BreakdownPreviewCard
+                title="Resultado"
+                accent="#22C55E"
+                total={stats.tacticalBreakdown.totalWithOutcome}
+                items={stats.tacticalBreakdown.outcomes}
+              />
+              <BreakdownPreviewCard
+                title="Tipo de Bloqueo"
+                accent="#EF4444"
+                total={stats.tacticalBreakdown.totalWithBlockType}
+                items={stats.tacticalBreakdown.blockTypes}
+              />
+            </div>
+
+            {stats.teamA.recoveries + stats.teamA.turnovers > 0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-[#0A192F]/20 bg-[#F4F6F8] px-3.5 py-2.5 text-[11px] font-bold tabular-nums-mono dark:border-slate-700 dark:bg-[#091426]">
+                <span className="uppercase tracking-wider text-[#0A192F] dark:text-[#F8FAFC]">
+                  Posesión · Equipo propio ({metadata.teamAName})
+                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-[#16A34A] dark:text-[#22C55E]">
+                    RECUP: {stats.teamA.recoveries}
+                  </span>
+                  <span className="text-[#DC2626] dark:text-[#EF4444]">
+                    PÉRD: {stats.teamA.turnovers}
+                  </span>
+                  <span
+                    className="border border-[#0A192F]/25 bg-white px-2 py-0.5 text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                  >
+                    BAL:{' '}
+                    {stats.teamA.possessionBalance > 0
+                      ? `+${stats.teamA.possessionBalance}`
+                      : stats.teamA.possessionBalance}{' '}
+                    ({stats.teamA.recoveryRate}%)
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Team Assignment Bar (when CSV/XML/XLSX contains team values) */}
         {dataset.uniqueTeams.length > 0 && (
           <div className="flex flex-wrap items-end gap-3 border-[1.5px] border-[#0A192F]/20 bg-[#F4F6F8] p-4 dark:border-slate-700 dark:bg-[#091426]">
             <div className="min-w-[200px] flex-1">
@@ -310,6 +476,19 @@ export function ConfigStep({
                   }`}
                 >
                   Acciones Totales
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onMetadataChange({ quartersMetric: 'possession' })
+                  }
+                  className={`cursor-pointer border-l border-[#0A192F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-slate-500 ${
+                    metadata.quartersMetric === 'possession'
+                      ? 'bg-[#0A192F] text-white dark:bg-[#22C55E] dark:text-[#0A192F]'
+                      : 'text-[#0A192F] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#0F1E36]'
+                  }`}
+                >
+                  Recup. vs Pérd.
                 </button>
               </div>
             </div>

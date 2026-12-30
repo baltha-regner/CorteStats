@@ -2,34 +2,62 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toBlob, toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   Copy,
   Download,
   ExternalLink,
   Eye,
   FileText,
+  GripVertical,
   Instagram,
   Loader2,
   MessageCircle,
   Moon,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
   Smartphone,
   Sun,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   FORMAT_LIST,
   FORMAT_SPECS,
+  type ChartSeriesKey,
   type ExportFormat,
+  type KpiItemKey,
   type MatchMetadata,
   type MatchStats,
+  type SlideBlockConfig,
+  type SlideBlockType,
+  type SlideLayoutConfig,
+  type TacticalFieldKey,
   type ThemeMode,
 } from '../types';
 import {
+  BLOCK_CATALOG,
+  BLOCK_CATALOG_MAP,
+  CHART_SERIES_OPTIONS,
+  cloneSlideLayouts,
+  createBlankSlide,
+  createBlock,
+  DEFAULT_SLIDE_LAYOUTS,
+  duplicateSlideLayout,
+  estimateSlideUsagePct,
+  KPI_OPTIONS,
+  loadSlideLayouts,
+  saveSlideLayouts,
+  TACTICAL_FIELD_OPTIONS,
+} from '../utils/slideDefaults';
+import {
   PdfReportPage1,
   PdfReportPage2,
+  PdfReportPage3,
 } from './pdf/PdfReportDocument';
-import { SlideCornerCorto } from './slides/SlideCornerCorto';
-import { SlideCuartos } from './slides/SlideCuartos';
-import { SlideResumen } from './slides/SlideResumen';
+import { DynamicSlide } from './slides/DynamicSlide';
 import { getSlidePalette } from './slides/slideTheme';
 
 interface PreviewExportStepProps {
@@ -40,40 +68,6 @@ interface PreviewExportStepProps {
   onToggleTheme: () => void;
   onFormatChange: (format: ExportFormat) => void;
 }
-
-type SlideId = 'resumen' | 'corner-corto' | 'cuartos';
-
-interface SlideDescriptor {
-  id: SlideId;
-  code: string;
-  title: string;
-  subtitle: string;
-  fileSuffix: string;
-}
-
-const SLIDE_LIST: SlideDescriptor[] = [
-  {
-    id: 'resumen',
-    code: '01/03',
-    title: 'Placa 1 · Resumen',
-    subtitle: 'Marcador grande, parciales y 4 KPIs clave para leer rápido.',
-    fileSuffix: '01-resumen',
-  },
-  {
-    id: 'corner-corto',
-    code: '02/03',
-    title: 'Placa 2 · Áreas y Córner Corto',
-    subtitle: 'Ingresos, tiros y efectividad de córner corto de un vistazo.',
-    fileSuffix: '02-area-corner-corto',
-  },
-  {
-    id: 'cuartos',
-    code: '03/03',
-    title: 'Placa 3 · Ritmo por Cuartos',
-    subtitle: 'Gráfico amplio Q1–Q4 y ventaja por cuarto.',
-    fileSuffix: '03-ritmo-cuartos',
-  },
-];
 
 function slugify(value: string): string {
   return value
@@ -104,6 +98,9 @@ function buildWhatsAppCaption(
     `Ingresos al área: ${stats.teamA.circleEntries} vs ${stats.teamB.circleEntries}`,
     `Tiros al arco: ${stats.teamA.shots} vs ${stats.teamB.shots}`,
     `Córners cortos: ${stats.teamA.penaltyCornerGoals}/${stats.teamA.penaltyCorners} (${stats.teamA.penaltyCornerEffectiveness}%) vs ${stats.teamB.penaltyCornerGoals}/${stats.teamB.penaltyCorners} (${stats.teamB.penaltyCornerEffectiveness}%)`,
+    stats.teamA.recoveries + stats.teamA.turnovers > 0
+      ? `Recup./Pérd. (${metadata.teamAName}): ${stats.teamA.recoveries} / ${stats.teamA.turnovers} (Bal. ${stats.teamA.possessionBalance > 0 ? `+${stats.teamA.possessionBalance}` : stats.teamA.possessionBalance})`
+      : null,
     metadata.footerHandle ? `\n${metadata.footerHandle}` : null,
   ].filter(Boolean);
 
@@ -212,12 +209,26 @@ export function PreviewExportStep({
   onToggleTheme,
   onFormatChange,
 }: PreviewExportStepProps) {
+  const [slideLayouts, setSlideLayouts] = useState<SlideLayoutConfig[]>(() =>
+    loadSlideLayouts()
+  );
+  const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
+  const [dragState, setDragState] = useState<{
+    slideId: string;
+    fromIndex: number;
+  } | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [showPdfPreview, setShowPdfPreview] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [doneMap, setDoneMap] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveSlideLayouts(slideLayouts);
+  }, [slideLayouts]);
 
   const spec = FORMAT_SPECS[format];
   const palette = getSlidePalette(theme);
@@ -227,42 +238,133 @@ export function PreviewExportStep({
 
   const pdfPage1Ref = useRef<HTMLDivElement>(null);
   const pdfPage2Ref = useRef<HTMLDivElement>(null);
+  const pdfPage3Ref = useRef<HTMLDivElement>(null);
+  const slideExportNodesRef = useRef<Map<string, HTMLDivElement | null>>(
+    new Map()
+  );
 
-  const exportRefs: Record<SlideId, React.RefObject<HTMLDivElement | null>> = {
-    resumen: useRef<HTMLDivElement>(null),
-    'corner-corto': useRef<HTMLDivElement>(null),
-    cuartos: useRef<HTMLDivElement>(null),
+  const hasPossession = stats.teamA.recoveries > 0 || stats.teamA.turnovers > 0;
+  const hasTacticalBreakdown =
+    stats.tacticalBreakdown.totalWithExecution > 0 ||
+    stats.tacticalBreakdown.totalWithOutcome > 0 ||
+    stats.tacticalBreakdown.totalWithBlockType > 0 ||
+    hasPossession;
+  const totalPdfPages: 2 | 3 = hasTacticalBreakdown ? 3 : 2;
+  const totalSlides = slideLayouts.length;
+
+  const updateSlide = (
+    slideId: string,
+    updater: (slide: SlideLayoutConfig) => SlideLayoutConfig
+  ) => {
+    setSlideLayouts((prev) =>
+      prev.map((slide) => (slide.id === slideId ? updater(slide) : slide))
+    );
   };
 
-  const renderSlide = (id: SlideId) => {
-    if (id === 'resumen') {
-      return (
-        <SlideResumen
-          metadata={metadata}
-          stats={stats}
-          theme={theme}
-          format={format}
-        />
-      );
-    }
-    if (id === 'corner-corto') {
-      return (
-        <SlideCornerCorto
-          metadata={metadata}
-          stats={stats}
-          theme={theme}
-          format={format}
-        />
-      );
-    }
-    return (
-      <SlideCuartos
-        metadata={metadata}
-        stats={stats}
-        theme={theme}
-        format={format}
-      />
-    );
+  const handleAddSlide = () => {
+    const newSlide = createBlankSlide(slideLayouts.length + 1);
+    setSlideLayouts((prev) => [...prev, newSlide]);
+    setEditingSlideId(newSlide.id);
+    setStatusMessage(`Se creó "${newSlide.title}". Agregale bloques para armarla.`);
+  };
+
+  const handleDuplicateSlide = (slide: SlideLayoutConfig) => {
+    const copy = duplicateSlideLayout(slide);
+    setSlideLayouts((prev) => {
+      const idx = prev.findIndex((s) => s.id === slide.id);
+      if (idx === -1) return [...prev, copy];
+      const next = [...prev];
+      next.splice(idx + 1, 0, copy);
+      return next;
+    });
+    setEditingSlideId(copy.id);
+  };
+
+  const handleDeleteSlide = (slideId: string) => {
+    setSlideLayouts((prev) => {
+      if (prev.length <= 1) return prev;
+      return prev.filter((s) => s.id !== slideId);
+    });
+    if (editingSlideId === slideId) setEditingSlideId(null);
+  };
+
+  const handleRestoreDefaults = () => {
+    const fresh = cloneSlideLayouts(DEFAULT_SLIDE_LAYOUTS);
+    setSlideLayouts(fresh);
+    setEditingSlideId(null);
+    setStatusMessage('Se restauraron las 3 placas base de CorteStats.');
+  };
+
+  const handleAddBlock = (slideId: string, type: SlideBlockType) => {
+    const newBlock = createBlock(type);
+    updateSlide(slideId, (slide) => ({
+      ...slide,
+      blocks: [...slide.blocks, newBlock],
+    }));
+  };
+
+  const handleRemoveBlock = (slideId: string, blockId: string) => {
+    updateSlide(slideId, (slide) => ({
+      ...slide,
+      blocks: slide.blocks.filter((b) => b.id !== blockId),
+    }));
+  };
+
+  const handleMoveBlock = (
+    slideId: string,
+    fromIndex: number,
+    toIndex: number
+  ) => {
+    updateSlide(slideId, (slide) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= slide.blocks.length ||
+        toIndex >= slide.blocks.length
+      ) {
+        return slide;
+      }
+      const nextBlocks = [...slide.blocks];
+      const [moved] = nextBlocks.splice(fromIndex, 1);
+      nextBlocks.splice(toIndex, 0, moved);
+      return { ...slide, blocks: nextBlocks };
+    });
+  };
+
+  const handleUpdateBlock = (
+    slideId: string,
+    blockId: string,
+    patch: Partial<SlideBlockConfig>
+  ) => {
+    updateSlide(slideId, (slide) => ({
+      ...slide,
+      blocks: slide.blocks.map((b) =>
+        b.id === blockId ? { ...b, ...patch } : b
+      ),
+    }));
+  };
+
+  const handleToggleKpiKey = (
+    slideId: string,
+    block: SlideBlockConfig,
+    key: KpiItemKey
+  ) => {
+    const current =
+      block.kpiKeys && block.kpiKeys.length > 0
+        ? block.kpiKeys
+        : [
+            'circleEntries',
+            'shots',
+            'penaltyCorners',
+            'penaltyCornerEffectiveness',
+          ];
+    const exists = current.includes(key);
+    const next = exists
+      ? current.filter((k) => k !== key)
+      : [...current, key];
+    if (next.length === 0) return;
+    handleUpdateBlock(slideId, block.id, { kpiKeys: next as KpiItemKey[] });
   };
 
   const getBaseSlug = () =>
@@ -270,14 +372,16 @@ export function PreviewExportStep({
 
   const getModeTag = () => (theme === 'dark' ? 'oscuro' : 'claro');
 
-  const getSlideFileName = (slide: SlideDescriptor) =>
-    `cortestats-${getBaseSlug()}-${slide.fileSuffix}-${spec.fileSlug}-${getModeTag()}.png`;
+  const getSlideFileName = (slide: SlideLayoutConfig, index: number) =>
+    `cortestats-${getBaseSlug()}-${String(index + 1).padStart(2, '0')}-${
+      slugify(slide.title) || 'placa'
+    }-${spec.fileSlug}-${getModeTag()}.png`;
 
   const getPdfFileName = () =>
     `cortestats-${getBaseSlug()}-reporte-${getModeTag()}.pdf`;
 
-  const renderSlideBlob = async (slide: SlideDescriptor): Promise<Blob> => {
-    const node = exportRefs[slide.id].current;
+  const renderSlideBlob = async (slide: SlideLayoutConfig): Promise<Blob> => {
+    const node = slideExportNodesRef.current.get(slide.id);
     if (!node) throw new Error('No se encontró el nodo de exportación.');
 
     await document.fonts.ready;
@@ -306,6 +410,7 @@ export function PreviewExportStep({
   const buildPdfBlob = async (): Promise<Blob> => {
     const p1 = pdfPage1Ref.current;
     const p2 = pdfPage2Ref.current;
+    const p3 = pdfPage3Ref.current;
     if (!p1 || !p2) {
       throw new Error('No se encontraron las páginas del reporte PDF.');
     }
@@ -329,7 +434,11 @@ export function PreviewExportStep({
       }
     };
 
-    const [img1, img2] = await Promise.all([capturePage(p1), capturePage(p2)]);
+    const [img1, img2, img3] = await Promise.all([
+      capturePage(p1),
+      capturePage(p2),
+      hasTacticalBreakdown && p3 ? capturePage(p3) : Promise.resolve(null),
+    ]);
 
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -340,6 +449,10 @@ export function PreviewExportStep({
     pdf.addImage(img1, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
     pdf.addPage('a4', 'portrait');
     pdf.addImage(img2, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+    if (img3) {
+      pdf.addPage('a4', 'portrait');
+      pdf.addImage(img3, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+    }
 
     return pdf.output('blob');
   };
@@ -365,12 +478,11 @@ export function PreviewExportStep({
         triggerBlobDownload(pdfBlob, fileName);
         markDone(key);
         setStatusMessage(
-          `Reporte PDF descargado (${fileName}) · 2 páginas A4 con el análisis completo.`
+          `Reporte PDF descargado (${fileName}) · ${totalPdfPages} páginas A4 con el análisis completo.`
         );
         return;
       }
 
-      // action === 'share'
       const pdfFile = new File([pdfBlob], fileName, {
         type: 'application/pdf',
       });
@@ -395,7 +507,6 @@ export function PreviewExportStep({
         return;
       }
 
-      // Desktop fallback: download PDF + copy WhatsApp summary text
       triggerBlobDownload(pdfBlob, fileName);
       try {
         await navigator.clipboard?.writeText(whatsappText);
@@ -418,7 +529,8 @@ export function PreviewExportStep({
   };
 
   const handleSlideAction = async (
-    slide: SlideDescriptor,
+    slide: SlideLayoutConfig,
+    index: number,
     action: ActionKind
   ) => {
     const key = `${slide.id}:${action}`;
@@ -428,7 +540,7 @@ export function PreviewExportStep({
 
     try {
       const blob = await renderSlideBlob(slide);
-      const fileName = getSlideFileName(slide);
+      const fileName = getSlideFileName(slide, index);
 
       if (action === 'download') {
         triggerBlobDownload(blob, fileName);
@@ -441,7 +553,7 @@ export function PreviewExportStep({
         if (copied) {
           markDone(key);
           setStatusMessage(
-            `${slide.title} copiada al portapapeles · Pegala en WhatsApp o donde quieras (Ctrl+V).`
+            `"${slide.title}" copiada al portapapeles · Pegala en WhatsApp o donde quieras (Ctrl+V).`
           );
         } else {
           triggerBlobDownload(blob, fileName);
@@ -491,8 +603,8 @@ export function PreviewExportStep({
     } catch (err) {
       setExportError(
         err instanceof Error
-          ? `Error al procesar ${slide.title}: ${err.message}`
-          : `No se pudo procesar ${slide.title}.`
+          ? `Error al procesar "${slide.title}": ${err.message}`
+          : `No se pudo procesar "${slide.title}".`
       );
     } finally {
       setBusyKey(null);
@@ -506,9 +618,10 @@ export function PreviewExportStep({
 
     try {
       const files: { blob: Blob; fileName: string; file: File }[] = [];
-      for (const slide of SLIDE_LIST) {
+      for (let i = 0; i < slideLayouts.length; i++) {
+        const slide = slideLayouts[i];
         const blob = await renderSlideBlob(slide);
-        const fileName = getSlideFileName(slide);
+        const fileName = getSlideFileName(slide, i);
         files.push({
           blob,
           fileName,
@@ -522,7 +635,7 @@ export function PreviewExportStep({
           await new Promise((resolve) => window.setTimeout(resolve, 250));
         }
         setStatusMessage(
-          `Se descargaron las 3 placas PNG (${spec.shortLabel} · ${spec.width}×${spec.height}px).`
+          `Se descargaron las ${totalSlides} placas PNG (${spec.shortLabel} · ${spec.width}×${spec.height}px).`
         );
         markDone(action);
         return;
@@ -560,7 +673,7 @@ export function PreviewExportStep({
         // Ignore clipboard text error
       }
       setStatusMessage(
-        `Se descargaron las 3 placas PNG (${spec.shortLabel}) y se copió el resumen del partido para WhatsApp.`
+        `Se descargaron las ${totalSlides} placas PNG (${spec.shortLabel}) y se copió el resumen del partido para WhatsApp.`
       );
       markDone(action);
     } catch (err) {
@@ -607,7 +720,7 @@ export function PreviewExportStep({
               Vista previa y exportación
             </h2>
             <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
-              REPORTE PDF COMPLETO (A4) · PLACAS PNG LIVIANAS PARA CELULAR
+              REPORTE PDF COMPLETO (A4) · PLACAS PNG DINÁMICAS PARA CELULAR
             </p>
           </div>
         </div>
@@ -654,7 +767,7 @@ export function PreviewExportStep({
           </div>
         )}
 
-        {/* PRIMARY: Full 2-Page A4 PDF Report */}
+        {/* PRIMARY: Full A4 PDF Report */}
         <div className="border-2 border-[#0A192F] bg-white p-5 dark:border-[#38BDF8]/60 dark:bg-[#0F1E36]">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -664,7 +777,7 @@ export function PreviewExportStep({
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
-                    Reporte Táctico Completo (PDF · 2 págs A4)
+                    Reporte Táctico Completo (PDF · {totalPdfPages} págs A4)
                   </h3>
                   <span className="border border-[#0A192F] bg-[#22C55E] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0A192F] tabular-nums-mono">
                     Recomendado
@@ -743,11 +856,15 @@ export function PreviewExportStep({
           </div>
 
           {showPdfPreview && (
-            <div className="mt-5 grid gap-5 border-t border-[#0A192F]/15 pt-5 dark:border-slate-700 md:grid-cols-2">
+            <div
+              className={`mt-5 grid gap-5 border-t border-[#0A192F]/15 pt-5 dark:border-slate-700 ${
+                hasTacticalBreakdown ? 'md:grid-cols-3' : 'md:grid-cols-2'
+              }`}
+            >
               <div className="min-w-0">
                 <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
                   <span>Página 1 · Resumen y KPIs</span>
-                  <span>A4 · 210×297mm</span>
+                  <span>A4</span>
                 </div>
                 <ScaledBox
                   width={794}
@@ -759,14 +876,15 @@ export function PreviewExportStep({
                     metadata={metadata}
                     stats={stats}
                     theme={theme}
+                    totalPages={totalPdfPages}
                   />
                 </ScaledBox>
               </div>
 
               <div className="min-w-0">
                 <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
-                  <span>Página 2 · Área, CC y Matriz Q1–Q4</span>
-                  <span>A4 · 210×297mm</span>
+                  <span>Página 2 · Área, CC y Matriz</span>
+                  <span>A4</span>
                 </div>
                 <ScaledBox
                   width={794}
@@ -778,27 +896,74 @@ export function PreviewExportStep({
                     metadata={metadata}
                     stats={stats}
                     theme={theme}
+                    totalPages={totalPdfPages}
                   />
                 </ScaledBox>
               </div>
+
+              {hasTacticalBreakdown && (
+                <div className="min-w-0">
+                  <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+                    <span>
+                      {hasPossession
+                        ? 'Página 3 · Posesión, Ejecución y Bloqueo'
+                        : 'Página 3 · Ejecución y Bloqueo'}
+                    </span>
+                    <span>A4</span>
+                  </div>
+                  <ScaledBox
+                    width={794}
+                    height={1123}
+                    aspectCss="210 / 297"
+                    bgColor={palette.exportBg}
+                  >
+                    <PdfReportPage3
+                      metadata={metadata}
+                      stats={stats}
+                      theme={theme}
+                      totalPages={totalPdfPages}
+                    />
+                  </ScaledBox>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* SECONDARY: Simplified Mobile-First PNG Slides */}
+        {/* SECONDARY: Dynamic Mobile-First PNG Slide Builder */}
         <div className="border-t-2 border-[#0A192F]/20 pt-6 dark:border-slate-700">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
-                Placas Rápidas en PNG · Versión liviana para celular
+                Placas Dinámicas en PNG · Armá cada placa a tu gusto
               </h3>
               <p className="mt-0.5 text-xs text-[#0F172A]/65 dark:text-slate-300">
-                Menos texto y números más grandes para leer de un vistazo en el
-                teléfono ({spec.width}×{spec.height}px).
+                Tocá <strong>&ldquo;Personalizar&rdquo;</strong> en cualquier
+                placa para elegir bloques, cambiar títulos y reordenar por
+                arrastre ({spec.width}×{spec.height}px). Se guarda
+                automáticamente en este navegador.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAddSlide}
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#38BDF8] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#38BDF8]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Nueva placa
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRestoreDefaults}
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restaurar 3 base
+              </button>
+
               {isIgFormat && (
                 <button
                   type="button"
@@ -825,7 +990,7 @@ export function PreviewExportStep({
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                Descargar 3 PNG
+                Descargar {totalSlides} PNG
               </button>
 
               <button
@@ -839,7 +1004,7 @@ export function PreviewExportStep({
                 ) : (
                   <MessageCircle className="h-3.5 w-3.5" />
                 )}
-                Enviar 3 por WhatsApp
+                Enviar {totalSlides} por WhatsApp
               </button>
             </div>
           </div>
@@ -900,20 +1065,27 @@ export function PreviewExportStep({
             </span>
           </div>
 
-          {/* 3-Column Live Scaled Preview Grid */}
+          {/* Dynamic Preview Grid */}
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {SLIDE_LIST.map((slide) => {
+            {slideLayouts.map((slide, slideIdx) => {
               const shareKey = `${slide.id}:share`;
               const copyKey = `${slide.id}:copy`;
               const downloadKey = `${slide.id}:download`;
               const isSharing = busyKey === shareKey;
               const isCopying = busyKey === copyKey;
               const isDownloading = busyKey === downloadKey;
+              const isEditing = editingSlideId === slide.id;
+              const usagePct = estimateSlideUsagePct(slide.blocks, format);
+              const isOver = usagePct > 90;
 
               return (
                 <article
                   key={slide.id}
-                  className="flex min-w-0 flex-col border-[1.5px] border-[#0A192F]/25 bg-white p-4 dark:border-slate-700 dark:bg-[#0F1E36]"
+                  className={`flex min-w-0 flex-col border-[1.5px] bg-white p-4 dark:bg-[#0F1E36] ${
+                    isEditing
+                      ? 'border-[#38BDF8] ring-2 ring-[#38BDF8]/40'
+                      : 'border-[#0A192F]/25 dark:border-slate-700'
+                  }`}
                 >
                   <ScaledBox
                     width={spec.width}
@@ -922,29 +1094,368 @@ export function PreviewExportStep({
                     bgColor={palette.exportBg}
                     overlay={safeOverlay}
                   >
-                    {renderSlide(slide.id)}
+                    <DynamicSlide
+                      layout={slide}
+                      slideIndex={slideIdx}
+                      totalSlides={totalSlides}
+                      metadata={metadata}
+                      stats={stats}
+                      theme={theme}
+                      format={format}
+                    />
                   </ScaledBox>
 
                   <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-sm font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
-                          {slide.title}
+                        <h4 className="truncate text-sm font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                          Placa {slideIdx + 1} · {slide.title}
                         </h4>
-                        <span className="shrink-0 border border-[#0A192F]/20 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold text-[#0F172A]/75 tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-300">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingSlideId(isEditing ? null : slide.id)
+                          }
+                          className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider transition tabular-nums-mono ${
+                            isEditing
+                              ? 'border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]'
+                              : 'border-[#0A192F]/30 bg-[#F4F6F8] text-[#0A192F] hover:border-[#0A192F] dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]'
+                          }`}
+                        >
+                          <SlidersHorizontal className="h-3 w-3" />
+                          {isEditing ? 'Cerrar' : 'Personalizar'}
+                        </button>
+                      </div>
+
+                      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider tabular-nums-mono">
+                        <span className="text-[#0F172A]/60 dark:text-slate-400">
+                          {slide.blocks.length}{' '}
+                          {slide.blocks.length === 1 ? 'BLOQUE' : 'BLOQUES'} ·{' '}
                           {spec.width}×{spec.height}
                         </span>
+                        <span
+                          className={
+                            isOver
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-[#22C55E]'
+                          }
+                        >
+                          Espacio: {usagePct}%
+                        </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#0F172A]/65 dark:text-slate-300">
-                        {slide.subtitle}
-                      </p>
                     </div>
 
+                    {/* Inline Dynamic Slide Editor */}
+                    {isEditing && (
+                      <div className="space-y-3 border-[1.5px] border-[#38BDF8]/60 bg-[#F4F6F8] p-3 dark:bg-[#091426]">
+                        {/* Title + Duplicate/Delete */}
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={slide.title}
+                              onChange={(e) => {
+                                const title = e.target.value;
+                                updateSlide(slide.id, (s) => ({
+                                  ...s,
+                                  title,
+                                  shortCode:
+                                    title.trim().toUpperCase().slice(0, 12) ||
+                                    'PLACA',
+                                }));
+                              }}
+                              placeholder="Título de la placa"
+                              className="min-w-0 flex-1 border border-[#0A192F]/30 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateSlide(slide)}
+                              title="Duplicar placa"
+                              className="inline-flex cursor-pointer items-center justify-center border border-[#0A192F]/30 bg-white p-1.5 text-[#0A192F] transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={slideLayouts.length <= 1}
+                              onClick={() => handleDeleteSlide(slide.id)}
+                              title="Eliminar placa"
+                              className="inline-flex cursor-pointer items-center justify-center border border-[#EF4444]/40 bg-[#EF4444]/10 p-1.5 text-[#EF4444] transition hover:bg-[#EF4444] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+
+                          {/* Vertical Capacity Bar */}
+                          <div>
+                            <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider tabular-nums-mono">
+                              <span className="text-[#0F172A]/65 dark:text-slate-400">
+                                Espacio vertical ({spec.ratioLabel})
+                              </span>
+                              <span
+                                className={
+                                  isOver
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-[#22C55E]'
+                                }
+                              >
+                                {usagePct}% {isOver ? '· Ajustado' : '· OK'}
+                              </span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden border border-[#0A192F]/20 bg-white dark:border-slate-700 dark:bg-[#0F1E36]">
+                              <div
+                                className={`h-full transition-all ${
+                                  isOver ? 'bg-amber-500' : 'bg-[#22C55E]'
+                                }`}
+                                style={{
+                                  width: `${Math.min(100, usagePct)}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Active Blocks List (Drag & Drop + Up/Down) */}
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+                            Bloques activos (arrastrá para reordenar)
+                          </div>
+
+                          {slide.blocks.length === 0 ? (
+                            <p className="border border-dashed border-[#0A192F]/25 py-2.5 text-center text-[11px] font-medium text-[#0F172A]/55 dark:border-slate-700 dark:text-slate-400">
+                              Agregá uno o más bloques abajo.
+                            </p>
+                          ) : (
+                            slide.blocks.map((block, bIdx) => {
+                              const meta = BLOCK_CATALOG_MAP[block.type];
+                              const isDropTarget =
+                                dragState?.slideId === slide.id &&
+                                dragOverIndex === bIdx &&
+                                dragState.fromIndex !== bIdx;
+
+                              return (
+                                <div
+                                  key={block.id}
+                                  draggable
+                                  onDragStart={() => {
+                                    setDragState({
+                                      slideId: slide.id,
+                                      fromIndex: bIdx,
+                                    });
+                                    setDragOverIndex(bIdx);
+                                  }}
+                                  onDragOver={(e) => {
+                                    if (dragState?.slideId !== slide.id) return;
+                                    e.preventDefault();
+                                    setDragOverIndex(bIdx);
+                                  }}
+                                  onDrop={(e) => {
+                                    if (dragState?.slideId !== slide.id) return;
+                                    e.preventDefault();
+                                    handleMoveBlock(
+                                      slide.id,
+                                      dragState.fromIndex,
+                                      bIdx
+                                    );
+                                    setDragState(null);
+                                    setDragOverIndex(null);
+                                  }}
+                                  onDragEnd={() => {
+                                    setDragState(null);
+                                    setDragOverIndex(null);
+                                  }}
+                                  className={`border bg-white p-2 dark:bg-[#0F1E36] ${
+                                    isDropTarget
+                                      ? 'border-[#38BDF8] ring-1 ring-[#38BDF8]'
+                                      : 'border-[#0A192F]/25 dark:border-slate-700'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <div className="flex min-w-0 cursor-grab items-center gap-1.5 active:cursor-grabbing">
+                                      <GripVertical className="h-3.5 w-3.5 shrink-0 text-[#0A192F]/45 dark:text-slate-400" />
+                                      <span className="truncate text-[11px] font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                                        {meta.label}
+                                      </span>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-0.5">
+                                      <button
+                                        type="button"
+                                        disabled={bIdx === 0}
+                                        onClick={() =>
+                                          handleMoveBlock(
+                                            slide.id,
+                                            bIdx,
+                                            bIdx - 1
+                                          )
+                                        }
+                                        title="Subir bloque"
+                                        className="cursor-pointer p-1 text-[#0A192F]/70 hover:text-[#38BDF8] disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300"
+                                      >
+                                        <ArrowUp className="h-3 w-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          bIdx === slide.blocks.length - 1
+                                        }
+                                        onClick={() =>
+                                          handleMoveBlock(
+                                            slide.id,
+                                            bIdx,
+                                            bIdx + 1
+                                          )
+                                        }
+                                        title="Bajar bloque"
+                                        className="cursor-pointer p-1 text-[#0A192F]/70 hover:text-[#38BDF8] disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300"
+                                      >
+                                        <ArrowDown className="h-3 w-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleRemoveBlock(slide.id, block.id)
+                                        }
+                                        title="Quitar bloque"
+                                        className="cursor-pointer p-1 text-[#EF4444]/80 hover:text-[#EF4444]"
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Per-block inline options */}
+                                  {block.type === 'kpis' && (
+                                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[#0A192F]/10 pt-2 dark:border-slate-700/80">
+                                      {KPI_OPTIONS.map((opt) => {
+                                        const active = (
+                                          block.kpiKeys ?? []
+                                        ).includes(opt.key);
+                                        return (
+                                          <button
+                                            key={opt.key}
+                                            type="button"
+                                            onClick={() =>
+                                              handleToggleKpiKey(
+                                                slide.id,
+                                                block,
+                                                opt.key
+                                              )
+                                            }
+                                            className={`cursor-pointer border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono ${
+                                              active
+                                                ? 'border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]'
+                                                : 'border-[#0A192F]/20 bg-[#F4F6F8] text-[#0F172A]/60 hover:border-[#0A192F] dark:border-slate-600 dark:bg-[#091426] dark:text-slate-400'
+                                            }`}
+                                          >
+                                            {opt.shortLabel}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {block.type === 'quartersChart' && (
+                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#0A192F]/10 pt-2 dark:border-slate-700/80">
+                                      <select
+                                        value={block.chartSeries ?? 'entries'}
+                                        onChange={(e) =>
+                                          handleUpdateBlock(slide.id, block.id, {
+                                            chartSeries: e.target
+                                              .value as ChartSeriesKey,
+                                          })
+                                        }
+                                        className="min-w-0 flex-1 cursor-pointer border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#0A192F] outline-none dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                                      >
+                                        {CHART_SERIES_OPTIONS.map((opt) => (
+                                          <option key={opt.key} value={opt.key}>
+                                            {opt.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <label className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#0F172A]/75 dark:text-slate-300">
+                                        <input
+                                          type="checkbox"
+                                          checked={
+                                            block.showQuarterDeltas !== false
+                                          }
+                                          onChange={(e) =>
+                                            handleUpdateBlock(
+                                              slide.id,
+                                              block.id,
+                                              {
+                                                showQuarterDeltas:
+                                                  e.target.checked,
+                                              }
+                                            )
+                                          }
+                                          className="accent-[#38BDF8]"
+                                        />
+                                        Parciales
+                                      </label>
+                                    </div>
+                                  )}
+
+                                  {block.type === 'tacticalList' && (
+                                    <div className="mt-2 border-t border-[#0A192F]/10 pt-2 dark:border-slate-700/80">
+                                      <select
+                                        value={
+                                          block.tacticalField ?? 'executions'
+                                        }
+                                        onChange={(e) =>
+                                          handleUpdateBlock(slide.id, block.id, {
+                                            tacticalField: e.target
+                                              .value as TacticalFieldKey,
+                                          })
+                                        }
+                                        className="w-full cursor-pointer border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#0A192F] outline-none dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                                      >
+                                        {TACTICAL_FIELD_OPTIONS.map((opt) => (
+                                          <option key={opt.key} value={opt.key}>
+                                            {opt.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+
+                        {/* Add Block Chips */}
+                        <div>
+                          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+                            + Agregar bloque
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {BLOCK_CATALOG.map((item) => (
+                              <button
+                                key={item.type}
+                                type="button"
+                                onClick={() =>
+                                  handleAddBlock(slide.id, item.type)
+                                }
+                                title={item.description}
+                                className="inline-flex cursor-pointer items-center gap-1 border border-[#0A192F]/25 bg-white px-2 py-1 text-[10px] font-bold text-[#0A192F] transition hover:border-[#38BDF8] hover:bg-[#38BDF8]/15 dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                              >
+                                <Plus className="h-2.5 w-2.5 text-[#38BDF8]" />
+                                {item.shortLabel}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Action Buttons */}
                     <div className="space-y-2">
                       <button
                         type="button"
                         disabled={busyKey !== null}
-                        onClick={() => handleSlideAction(slide, 'share')}
+                        onClick={() =>
+                          handleSlideAction(slide, slideIdx, 'share')
+                        }
                         className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#0A192F] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#0A192F]"
                       >
                         {isSharing ? (
@@ -969,7 +1480,9 @@ export function PreviewExportStep({
                         <button
                           type="button"
                           disabled={busyKey !== null}
-                          onClick={() => handleSlideAction(slide, 'copy')}
+                          onClick={() =>
+                            handleSlideAction(slide, slideIdx, 'copy')
+                          }
                           className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-[#F4F6F8] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
                         >
                           {isCopying ? (
@@ -985,7 +1498,9 @@ export function PreviewExportStep({
                         <button
                           type="button"
                           disabled={busyKey !== null}
-                          onClick={() => handleSlideAction(slide, 'download')}
+                          onClick={() =>
+                            handleSlideAction(slide, slideIdx, 'download')
+                          }
                           className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#0A192F] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[#38BDF8] hover:text-[#0A192F] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F] dark:hover:bg-white"
                         >
                           {isDownloading ? (
@@ -1007,51 +1522,61 @@ export function PreviewExportStep({
         </div>
       </div>
 
-      {/* Off-screen unscaled export stage (PNG slides + A4 PDF pages) */}
+      {/* Off-screen unscaled export stage (A4 PDF pages + Dynamic PNG slides) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed left-[-10000px] top-0 -z-10 flex flex-col gap-6"
       >
         <div ref={pdfPage1Ref} className="h-[1123px] w-[794px]">
-          <PdfReportPage1 metadata={metadata} stats={stats} theme={theme} />
+          <PdfReportPage1
+            metadata={metadata}
+            stats={stats}
+            theme={theme}
+            totalPages={totalPdfPages}
+          />
         </div>
         <div ref={pdfPage2Ref} className="h-[1123px] w-[794px]">
-          <PdfReportPage2 metadata={metadata} stats={stats} theme={theme} />
+          <PdfReportPage2
+            metadata={metadata}
+            stats={stats}
+            theme={theme}
+            totalPages={totalPdfPages}
+          />
         </div>
+        {hasTacticalBreakdown && (
+          <div ref={pdfPage3Ref} className="h-[1123px] w-[794px]">
+            <PdfReportPage3
+              metadata={metadata}
+              stats={stats}
+              theme={theme}
+              totalPages={totalPdfPages}
+            />
+          </div>
+        )}
 
-        <div
-          ref={exportRefs.resumen}
-          style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
-        >
-          <SlideResumen
-            metadata={metadata}
-            stats={stats}
-            theme={theme}
-            format={format}
-          />
-        </div>
-        <div
-          ref={exportRefs['corner-corto']}
-          style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
-        >
-          <SlideCornerCorto
-            metadata={metadata}
-            stats={stats}
-            theme={theme}
-            format={format}
-          />
-        </div>
-        <div
-          ref={exportRefs.cuartos}
-          style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
-        >
-          <SlideCuartos
-            metadata={metadata}
-            stats={stats}
-            theme={theme}
-            format={format}
-          />
-        </div>
+        {slideLayouts.map((slide, idx) => (
+          <div
+            key={slide.id}
+            ref={(el) => {
+              if (el) {
+                slideExportNodesRef.current.set(slide.id, el);
+              } else {
+                slideExportNodesRef.current.delete(slide.id);
+              }
+            }}
+            style={{ width: `${spec.width}px`, height: `${spec.height}px` }}
+          >
+            <DynamicSlide
+              layout={slide}
+              slideIndex={idx}
+              totalSlides={totalSlides}
+              metadata={metadata}
+              stats={stats}
+              theme={theme}
+              format={format}
+            />
+          </div>
+        ))}
       </div>
     </section>
   );

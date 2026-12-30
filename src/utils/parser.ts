@@ -1,11 +1,15 @@
 import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
 import type {
   CardBreakdown,
+  ColumnMapping,
   MatchStats,
   MetricKey,
   ParsedDataset,
   Quarter,
   RawEvent,
+  TacticalBreakdown,
+  TacticalCountItem,
   TagMapping,
   TeamAssignment,
   TeamMetrics,
@@ -108,7 +112,6 @@ export function inferQuarter(
       norm.includes('quarter 4') ||
       norm.includes('cuarto 4')
     ) {
-      // Avoid matching generic word "cuarto" unless accompanied by 4
       if (norm !== 'cuarto') return 4;
     }
     const digit = norm.match(/\b([1-4])\b/);
@@ -123,12 +126,15 @@ export function inferQuarter(
 
 function findColumnKey(
   headers: string[],
-  candidates: string[]
+  candidates: string[],
+  exclude: Set<string> = new Set()
 ): string | undefined {
-  const normalizedHeaders = headers.map((h) => ({
-    raw: h,
-    norm: normalizeText(h),
-  }));
+  const normalizedHeaders = headers
+    .filter((h) => !exclude.has(h))
+    .map((h) => ({
+      raw: h,
+      norm: normalizeText(h),
+    }));
 
   for (const candidate of candidates) {
     const exact = normalizedHeaders.find((h) => h.norm === candidate);
@@ -139,6 +145,130 @@ function findColumnKey(
     if (partial) return partial.raw;
   }
   return undefined;
+}
+
+export function autoDetectColumns(headers: string[]): ColumnMapping {
+  const used = new Set<string>();
+
+  const execution =
+    findColumnKey(
+      headers,
+      [
+        'forma de ejecucion',
+        'tipo de ejecucion',
+        'ejecucion',
+        'execution',
+        'jugada',
+        'variante',
+        'tecnica',
+        'metodo',
+        'definicion',
+      ],
+      used
+    ) ?? '';
+  if (execution) used.add(execution);
+
+  const outcome =
+    findColumnKey(
+      headers,
+      [
+        'resultado',
+        'result',
+        'outcome',
+        'desenlace',
+        'finalizacion',
+        'consecuencia',
+      ],
+      used
+    ) ?? '';
+  if (outcome) used.add(outcome);
+
+  const blockType =
+    findColumnKey(
+      headers,
+      [
+        'tipo de bloqueo',
+        'tipo bloqueo',
+        'bloqueo',
+        'block type',
+        'block',
+        'defensa',
+        'primer salidor',
+        'salidor',
+        'corredor',
+      ],
+      used
+    ) ?? '';
+  if (blockType) used.add(blockType);
+
+  const category =
+    findColumnKey(
+      headers,
+      [
+        'category',
+        'categoria',
+        'event',
+        'evento',
+        'code',
+        'codigo',
+        'tag',
+        'etiqueta',
+        'accion',
+        'action',
+        'name',
+        'nombre',
+      ],
+      used
+    ) ??
+    headers.find((h) => !used.has(h)) ??
+    headers[0] ??
+    '';
+  if (category) used.add(category);
+
+  const team =
+    findColumnKey(
+      headers,
+      ['team', 'equipo', 'side', 'club', 'competitor', 'local/visitante'],
+      used
+    ) ?? '';
+  if (team) used.add(team);
+
+  const time =
+    findColumnKey(
+      headers,
+      [
+        'start',
+        'start time',
+        'start_time',
+        'tiempo',
+        'time',
+        'timestamp',
+        'inicio',
+        'position',
+        'minute',
+        'minuto',
+        'segundo',
+      ],
+      used
+    ) ?? '';
+  if (time) used.add(time);
+
+  const quarter =
+    findColumnKey(
+      headers,
+      ['quarter', 'cuarto', 'period', 'periodo', 'q'],
+      used
+    ) ?? '';
+
+  return {
+    category,
+    team,
+    time,
+    quarter,
+    execution,
+    outcome,
+    blockType,
+  };
 }
 
 function extractTeamFromCategory(
@@ -168,8 +298,9 @@ function splitDescriptors(raw: string | undefined): string[] {
 
 function finalizeDataset(
   fileName: string,
-  format: 'csv' | 'xml' | 'sample',
-  events: RawEvent[]
+  format: 'csv' | 'xml' | 'xlsx' | 'sample',
+  events: RawEvent[],
+  extra?: Partial<ParsedDataset>
 ): ParsedDataset {
   const categorySet = new Set<string>();
   const teamSet = new Set<string>();
@@ -185,13 +316,151 @@ function finalizeDataset(
       a.localeCompare(b, 'es')
     ),
     uniqueTeams: Array.from(teamSet),
+    ...extra,
   };
+}
+
+function buildDatasetFromRows(
+  rows: Record<string, string>[],
+  headers: string[],
+  meta: {
+    fileName: string;
+    format: 'csv' | 'xlsx' | 'sample';
+    sheetNames?: string[];
+    activeSheet?: string;
+    workbookData?: ArrayBuffer;
+  },
+  overrideColumns?: Partial<ColumnMapping>
+): ParsedDataset {
+  const detected = autoDetectColumns(headers);
+  const columnMapping: ColumnMapping = {
+    category: overrideColumns?.category ?? detected.category,
+    team: overrideColumns?.team ?? detected.team,
+    time: overrideColumns?.time ?? detected.time,
+    quarter: overrideColumns?.quarter ?? detected.quarter,
+    execution: overrideColumns?.execution ?? detected.execution,
+    outcome: overrideColumns?.outcome ?? detected.outcome,
+    blockType: overrideColumns?.blockType ?? detected.blockType,
+  };
+
+  const descriptorCols = headers.filter((h) => {
+    const n = normalizeText(h);
+    return [
+      'subcategor',
+      'descriptor',
+      'tags',
+      'detalle',
+      'detail',
+      'notes',
+      'notas',
+      'outcome',
+      'resultado',
+      'ejecucion',
+      'bloqueo',
+      'tipo',
+      'type',
+      'label',
+      'zone',
+      'zona',
+      'card',
+      'tarjeta',
+      'jugador',
+      'player',
+      'comment',
+      'comentario',
+    ].some((token) => n.includes(token));
+  });
+
+  const resolvedCategoryCol = columnMapping.category || headers[0];
+  const events: RawEvent[] = [];
+
+  rows.forEach((row, index) => {
+    const rawCategory = (row[resolvedCategoryCol] ?? '').trim();
+    const execution = columnMapping.execution
+      ? (row[columnMapping.execution] ?? '').trim()
+      : '';
+    const outcome = columnMapping.outcome
+      ? (row[columnMapping.outcome] ?? '').trim()
+      : '';
+    const blockType = columnMapping.blockType
+      ? (row[columnMapping.blockType] ?? '').trim()
+      : '';
+
+    // Allow rows that may leave category blank when execution/outcome is populated
+    if (!rawCategory && !execution && !outcome && !blockType) return;
+
+    let category = rawCategory || 'Córner Corto';
+    let team = columnMapping.team ? (row[columnMapping.team] ?? '').trim() : '';
+
+    if (!team) {
+      const split = extractTeamFromCategory(category);
+      if (split) {
+        team = split.team;
+        category = split.category;
+      } else {
+        team = 'Equipo A';
+      }
+    }
+
+    const timeSeconds = columnMapping.time
+      ? parseTimeToSeconds(row[columnMapping.time])
+      : index * 30;
+    const rawQuarter = columnMapping.quarter
+      ? row[columnMapping.quarter]
+      : undefined;
+    const quarter = inferQuarter(rawQuarter, timeSeconds);
+
+    const descriptors: string[] = [];
+    if (execution) descriptors.push(execution);
+    if (outcome) descriptors.push(outcome);
+    if (blockType) descriptors.push(blockType);
+    for (const col of descriptorCols) {
+      if (
+        col === resolvedCategoryCol ||
+        col === columnMapping.team ||
+        col === columnMapping.execution ||
+        col === columnMapping.outcome ||
+        col === columnMapping.blockType
+      ) {
+        continue;
+      }
+      descriptors.push(...splitDescriptors(row[col]));
+    }
+
+    events.push({
+      id: `${meta.format}-${index + 1}`,
+      category,
+      team,
+      timeSeconds,
+      quarter,
+      descriptors,
+      execution: execution || undefined,
+      outcome: outcome || undefined,
+      blockType: blockType || undefined,
+    });
+  });
+
+  if (events.length === 0) {
+    throw new Error(
+      'No se encontraron eventos válidos en la planilla. Verificá las columnas seleccionadas.'
+    );
+  }
+
+  return finalizeDataset(meta.fileName, meta.format, events, {
+    columns: headers,
+    sheetNames: meta.sheetNames,
+    activeSheet: meta.activeSheet,
+    rawRows: rows,
+    columnMapping,
+    workbookData: meta.workbookData,
+  });
 }
 
 export function parseCsvContent(
   csvText: string,
   fileName: string,
-  format: 'csv' | 'sample' = 'csv'
+  format: 'csv' | 'sample' = 'csv',
+  overrideColumns?: Partial<ColumnMapping>
 ): ParsedDataset {
   const cleaned = csvText.replace(/^\uFEFF/, '');
   const parsed = Papa.parse<Record<string, string>>(cleaned, {
@@ -208,124 +477,145 @@ export function parseCsvContent(
 
   const headers = parsed.meta.fields ?? [];
   if (headers.length === 0 || parsed.data.length === 0) {
-    throw new Error('El archivo CSV está vacío o no contiene encabezados válidos.');
-  }
-
-  const categoryCol = findColumnKey(headers, [
-    'category',
-    'categoria',
-    'event',
-    'evento',
-    'code',
-    'codigo',
-    'tag',
-    'etiqueta',
-    'accion',
-    'action',
-    'name',
-    'nombre',
-  ]);
-  const teamCol = findColumnKey(headers, [
-    'team',
-    'equipo',
-    'side',
-    'club',
-    'competitor',
-    'local/visitante',
-  ]);
-  const timeCol = findColumnKey(headers, [
-    'start',
-    'start time',
-    'start_time',
-    'tiempo',
-    'time',
-    'timestamp',
-    'inicio',
-    'position',
-    'minute',
-    'minuto',
-    'segundo',
-  ]);
-  const quarterCol = findColumnKey(headers, [
-    'quarter',
-    'cuarto',
-    'period',
-    'periodo',
-    'q',
-  ]);
-  const descriptorCols = headers.filter((h) => {
-    const n = normalizeText(h);
-    return [
-      'subcategor',
-      'descriptor',
-      'tags',
-      'detalle',
-      'detail',
-      'notes',
-      'notas',
-      'outcome',
-      'resultado',
-      'tipo',
-      'type',
-      'label',
-      'zone',
-      'zona',
-      'card',
-      'tarjeta',
-      'jugador',
-      'player',
-      'comment',
-      'comentario',
-    ].some((token) => n.includes(token));
-  });
-
-  const resolvedCategoryCol = categoryCol ?? headers[0];
-  const events: RawEvent[] = [];
-
-  parsed.data.forEach((row, index) => {
-    const rawCategory = (row[resolvedCategoryCol] ?? '').trim();
-    if (!rawCategory) return;
-
-    let category = rawCategory;
-    let team = teamCol ? (row[teamCol] ?? '').trim() : '';
-
-    if (!team) {
-      const split = extractTeamFromCategory(rawCategory);
-      if (split) {
-        team = split.team;
-        category = split.category;
-      } else {
-        team = 'Equipo A';
-      }
-    }
-
-    const timeSeconds = timeCol ? parseTimeToSeconds(row[timeCol]) : index * 30;
-    const rawQuarter = quarterCol ? row[quarterCol] : undefined;
-    const quarter = inferQuarter(rawQuarter, timeSeconds);
-
-    const descriptors: string[] = [];
-    for (const col of descriptorCols) {
-      if (col === resolvedCategoryCol || col === teamCol) continue;
-      descriptors.push(...splitDescriptors(row[col]));
-    }
-
-    events.push({
-      id: `csv-${index + 1}`,
-      category,
-      team,
-      timeSeconds,
-      quarter,
-      descriptors,
-    });
-  });
-
-  if (events.length === 0) {
     throw new Error(
-      'No se encontraron eventos válidos en el CSV. Verificá las columnas de categoría/evento.'
+      'El archivo CSV está vacío o no contiene encabezados válidos.'
     );
   }
 
-  return finalizeDataset(fileName, format, events);
+  return buildDatasetFromRows(
+    parsed.data,
+    headers,
+    { fileName, format },
+    overrideColumns
+  );
+}
+
+function sheetToCleanRows(sheet: XLSX.WorkSheet): {
+  headers: string[];
+  rows: Record<string, string>[];
+} {
+  const rawObjects = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+    defval: '',
+    raw: false,
+  });
+
+  const headerSet = new Set<string>();
+  const rows: Record<string, string>[] = [];
+
+  for (const rawRow of rawObjects) {
+    const cleanRow: Record<string, string> = {};
+    let hasValue = false;
+
+    for (const [k, v] of Object.entries(rawRow)) {
+      const key = k.trim();
+      if (!key || key.startsWith('__EMPTY')) {
+        // Still capture non-empty values from unnamed columns using fallback name
+        const val = String(v ?? '').trim();
+        if (!val) continue;
+        headerSet.add(key);
+        cleanRow[key] = val;
+        hasValue = true;
+        continue;
+      }
+      const val = String(v ?? '').trim();
+      headerSet.add(key);
+      cleanRow[key] = val;
+      if (val) hasValue = true;
+    }
+
+    if (hasValue) rows.push(cleanRow);
+  }
+
+  return {
+    headers: Array.from(headerSet),
+    rows,
+  };
+}
+
+export function parseExcelArrayBuffer(
+  buffer: ArrayBuffer,
+  fileName: string,
+  sheetName?: string,
+  overrideColumns?: Partial<ColumnMapping>
+): ParsedDataset {
+  const workbook = XLSX.read(buffer, { type: 'array' });
+  const sheetNames = workbook.SheetNames;
+
+  if (!sheetNames || sheetNames.length === 0) {
+    throw new Error('El archivo Excel no contiene hojas.');
+  }
+
+  let activeSheet =
+    sheetName && sheetNames.includes(sheetName) ? sheetName : '';
+  let extracted: { headers: string[]; rows: Record<string, string>[] } = {
+    headers: [],
+    rows: [],
+  };
+
+  if (activeSheet) {
+    extracted = sheetToCleanRows(workbook.Sheets[activeSheet]);
+  } else {
+    for (const name of sheetNames) {
+      const candidate = sheetToCleanRows(workbook.Sheets[name]);
+      if (candidate.rows.length > 0 && candidate.headers.length > 0) {
+        activeSheet = name;
+        extracted = candidate;
+        break;
+      }
+    }
+  }
+
+  if (!activeSheet || extracted.rows.length === 0) {
+    throw new Error(
+      'No se encontraron filas con datos en el archivo Excel (.xlsx/.xls).'
+    );
+  }
+
+  return buildDatasetFromRows(
+    extracted.rows,
+    extracted.headers,
+    {
+      fileName,
+      format: 'xlsx',
+      sheetNames,
+      activeSheet,
+      workbookData: buffer.slice(0),
+    },
+    overrideColumns
+  );
+}
+
+export function reparseTabularDataset(
+  dataset: ParsedDataset,
+  overrideColumns: ColumnMapping
+): ParsedDataset {
+  if (!dataset.rawRows || !dataset.columns) return dataset;
+  const format =
+    dataset.format === 'xml' ? 'csv' : (dataset.format as 'csv' | 'xlsx' | 'sample');
+  return buildDatasetFromRows(
+    dataset.rawRows,
+    dataset.columns,
+    {
+      fileName: dataset.fileName,
+      format,
+      sheetNames: dataset.sheetNames,
+      activeSheet: dataset.activeSheet,
+      workbookData: dataset.workbookData,
+    },
+    overrideColumns
+  );
+}
+
+export function exportSampleXlsx(csvText: string, fileName = 'cortestats-ejemplo.xlsx') {
+  const parsed = Papa.parse<Record<string, string>>(csvText.replace(/^\uFEFF/, ''), {
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: (h) => h.trim(),
+  });
+  const ws = XLSX.utils.json_to_sheet(parsed.data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Partido');
+  XLSX.writeFile(wb, fileName);
 }
 
 function getChildText(el: Element, tagNames: string[]): string {
@@ -352,7 +642,10 @@ export function parseXmlContent(
   fileName: string
 ): ParsedDataset {
   const parser = new DOMParser();
-  const doc = parser.parseFromString(xmlText.replace(/^\uFEFF/, ''), 'application/xml');
+  const doc = parser.parseFromString(
+    xmlText.replace(/^\uFEFF/, ''),
+    'application/xml'
+  );
 
   const parserError = doc.querySelector('parsererror');
   if (parserError) {
@@ -365,7 +658,6 @@ export function parseXmlContent(
   const events: RawEvent[] = [];
 
   if (instances.length > 0) {
-    // LongoMatch / SportsCode / NacSport XML format
     instances.forEach((inst, index) => {
       const rawCode =
         getChildText(inst, ['code', 'category', 'name', 'event']) ||
@@ -383,15 +675,23 @@ export function parseXmlContent(
       let rawQuarter =
         getChildText(inst, ['quarter', 'cuarto', 'period', 'periodo']) ||
         getAttrValue(inst, ['quarter', 'cuarto', 'period', 'periodo']);
+      let execution = '';
+      let outcome = '';
+      let blockType = '';
       const descriptors: string[] = [];
 
       const labels = Array.from(inst.getElementsByTagName('label'));
       for (const label of labels) {
-        const group = normalizeText(getChildText(label, ['group', 'grupo', 'key']));
+        const group = normalizeText(
+          getChildText(label, ['group', 'grupo', 'key'])
+        );
         const text = getChildText(label, ['text', 'value', 'valor']);
         if (!text) continue;
 
-        if (!team && ['team', 'equipo', 'side', 'club'].some((k) => group.includes(k))) {
+        if (
+          !team &&
+          ['team', 'equipo', 'side', 'club'].some((k) => group.includes(k))
+        ) {
           team = text;
         } else if (
           !rawQuarter &&
@@ -400,6 +700,30 @@ export function parseXmlContent(
           )
         ) {
           rawQuarter = text;
+        } else if (
+          !execution &&
+          ['ejecucion', 'execution', 'variante', 'tecnica'].some((k) =>
+            group.includes(k)
+          )
+        ) {
+          execution = text;
+          descriptors.push(text);
+        } else if (
+          !outcome &&
+          ['resultado', 'outcome', 'result', 'desenlace'].some((k) =>
+            group.includes(k)
+          )
+        ) {
+          outcome = text;
+          descriptors.push(text);
+        } else if (
+          !blockType &&
+          ['bloqueo', 'block', 'salidor', 'defensa'].some((k) =>
+            group.includes(k)
+          )
+        ) {
+          blockType = text;
+          descriptors.push(text);
         } else {
           descriptors.push(text);
         }
@@ -425,15 +749,36 @@ export function parseXmlContent(
         timeSeconds,
         quarter,
         descriptors,
+        execution: execution || undefined,
+        outcome: outcome || undefined,
+        blockType: blockType || undefined,
       });
     });
   } else {
-    // Generic <event> / <action> / <row> XML format
-    const genericNodes = Array.from(doc.querySelectorAll('event, action, accion, row'));
+    const genericNodes = Array.from(
+      doc.querySelectorAll('event, action, accion, row')
+    );
     genericNodes.forEach((node, index) => {
       const rawCategory =
-        getAttrValue(node, ['category', 'event', 'evento', 'code', 'tag', 'name', 'type']) ||
-        getChildText(node, ['category', 'categoria', 'event', 'evento', 'code', 'tag', 'name', 'type']);
+        getAttrValue(node, [
+          'category',
+          'event',
+          'evento',
+          'code',
+          'tag',
+          'name',
+          'type',
+        ]) ||
+        getChildText(node, [
+          'category',
+          'categoria',
+          'event',
+          'evento',
+          'code',
+          'tag',
+          'name',
+          'type',
+        ]);
       if (!rawCategory) return;
 
       let team =
@@ -451,8 +796,22 @@ export function parseXmlContent(
       }
 
       const timeRaw =
-        getAttrValue(node, ['start', 'time', 'timestamp', 'tiempo', 'minute', 'minuto']) ||
-        getChildText(node, ['start', 'time', 'timestamp', 'tiempo', 'minute', 'minuto']);
+        getAttrValue(node, [
+          'start',
+          'time',
+          'timestamp',
+          'tiempo',
+          'minute',
+          'minuto',
+        ]) ||
+        getChildText(node, [
+          'start',
+          'time',
+          'timestamp',
+          'tiempo',
+          'minute',
+          'minuto',
+        ]);
       const timeSeconds = parseTimeToSeconds(timeRaw);
 
       const rawQuarter =
@@ -461,8 +820,22 @@ export function parseXmlContent(
       const quarter = inferQuarter(rawQuarter || undefined, timeSeconds);
 
       const descRaw =
-        getAttrValue(node, ['descriptors', 'tags', 'outcome', 'detail', 'detalle', 'notes']) ||
-        getChildText(node, ['descriptors', 'tags', 'outcome', 'detail', 'detalle', 'notes']);
+        getAttrValue(node, [
+          'descriptors',
+          'tags',
+          'outcome',
+          'detail',
+          'detalle',
+          'notes',
+        ]) ||
+        getChildText(node, [
+          'descriptors',
+          'tags',
+          'outcome',
+          'detail',
+          'detalle',
+          'notes',
+        ]);
 
       events.push({
         id: `xml-${index + 1}`,
@@ -521,6 +894,24 @@ const MATCH_PATTERNS: Record<MetricKey, RegExp[]> = {
     /\bred\b/,
     /\bexclusion\b/,
   ],
+  recovery: [
+    /recuperac/,
+    /\brecup\b/,
+    /\brecover(y|ies)\b/,
+    /\brobo(s)?\b/,
+    /intercepc/,
+    /\bquite(s)?\b/,
+    /\bsteal(s)?\b/,
+    /\bregain(s)?\b/,
+  ],
+  turnover: [
+    /\bperdida(s)?\b/,
+    /\bperd\b/,
+    /\bturnover(s)?\b/,
+    /\bloss(es)?\b/,
+    /\blost\b/,
+    /\bregalo(s)?\b/,
+  ],
 };
 
 export function autoDetectMapping(uniqueCategories: string[]): TagMapping {
@@ -530,12 +921,23 @@ export function autoDetectMapping(uniqueCategories: string[]): TagMapping {
     circleEntry: [],
     shot: [],
     card: [],
+    recovery: [],
+    turnover: [],
   };
 
   for (const rawCat of uniqueCategories) {
     const norm = normalizeText(rawCat);
 
-    // Check shot before goal so "shot on goal" or "tiro al arco / gol" maps properly
+    if (MATCH_PATTERNS.recovery.some((re) => re.test(norm))) {
+      mapping.recovery.push(rawCat);
+      continue;
+    }
+
+    if (MATCH_PATTERNS.turnover.some((re) => re.test(norm))) {
+      mapping.turnover.push(rawCat);
+      continue;
+    }
+
     if (
       norm.includes('tiro') ||
       norm.includes('remate') ||
@@ -582,6 +984,29 @@ export function autoDetectTeams(uniqueTeams: string[]): TeamAssignment {
   };
 }
 
+function isGoalOutcomeText(text: string | undefined): boolean {
+  if (!text) return false;
+  const norm = normalizeText(text);
+  return (
+    /\bgol\b/.test(norm) ||
+    /\bgoal\b/.test(norm) ||
+    norm.includes('convertido') ||
+    norm.includes('scored')
+  );
+}
+
+function isRecoveryOutcomeText(text: string | undefined): boolean {
+  if (!text) return false;
+  const norm = normalizeText(text);
+  return MATCH_PATTERNS.recovery.some((re) => re.test(norm));
+}
+
+function isTurnoverOutcomeText(text: string | undefined): boolean {
+  if (!text) return false;
+  const norm = normalizeText(text);
+  return MATCH_PATTERNS.turnover.some((re) => re.test(norm));
+}
+
 function isGoalFromPcDescriptor(ev: RawEvent): boolean {
   const combined = normalizeText([ev.category, ...ev.descriptors].join(' '));
   return (
@@ -594,22 +1019,79 @@ function isGoalFromPcDescriptor(ev: RawEvent): boolean {
   );
 }
 
-function isPcConvertedDescriptor(ev: RawEvent): boolean {
-  const combined = normalizeText(ev.descriptors.join(' '));
-  return (
-    /\bgol\b/.test(combined) ||
-    /\bgoal\b/.test(combined) ||
-    combined.includes('convertido') ||
-    combined.includes('scored')
-  );
-}
-
 function detectCardColor(ev: RawEvent): keyof CardBreakdown | null {
   const combined = normalizeText([ev.category, ...ev.descriptors].join(' '));
   if (combined.includes('roja') || /\bred\b/.test(combined)) return 'red';
-  if (combined.includes('amarilla') || /\byellow\b/.test(combined)) return 'yellow';
+  if (combined.includes('amarilla') || /\byellow\b/.test(combined))
+    return 'yellow';
   if (combined.includes('verde') || /\bgreen\b/.test(combined)) return 'green';
   return null;
+}
+
+function buildTacticalCountItems(
+  entries: Array<{ label: string; isGoal: boolean }>
+): TacticalCountItem[] {
+  if (entries.length === 0) return [];
+  const map = new Map<string, { label: string; count: number; goals: number }>();
+
+  for (const entry of entries) {
+    const clean = entry.label.trim();
+    if (!clean) continue;
+    const key = normalizeText(clean);
+    const existing = map.get(key);
+    if (existing) {
+      existing.count += 1;
+      if (entry.isGoal) existing.goals += 1;
+    } else {
+      map.set(key, {
+        label: clean,
+        count: 1,
+        goals: entry.isGoal ? 1 : 0,
+      });
+    }
+  }
+
+  const total = entries.length;
+  return Array.from(map.values())
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'))
+    .map((item) => ({
+      label: item.label,
+      count: item.count,
+      pct: Math.round((item.count / total) * 100),
+      goals: item.goals,
+    }));
+}
+
+function computeTacticalBreakdown(
+  events: RawEvent[],
+  mappingSets: Record<MetricKey, Set<string>>
+): TacticalBreakdown {
+  const execEntries: Array<{ label: string; isGoal: boolean }> = [];
+  const outcomeEntries: Array<{ label: string; isGoal: boolean }> = [];
+  const blockEntries: Array<{ label: string; isGoal: boolean }> = [];
+
+  for (const ev of events) {
+    const isGoal =
+      mappingSets.goal.has(ev.category) || isGoalOutcomeText(ev.outcome);
+    if (ev.execution) {
+      execEntries.push({ label: ev.execution, isGoal });
+    }
+    if (ev.outcome) {
+      outcomeEntries.push({ label: ev.outcome, isGoal });
+    }
+    if (ev.blockType) {
+      blockEntries.push({ label: ev.blockType, isGoal });
+    }
+  }
+
+  return {
+    executions: buildTacticalCountItems(execEntries),
+    outcomes: buildTacticalCountItems(outcomeEntries),
+    blockTypes: buildTacticalCountItems(blockEntries),
+    totalWithExecution: execEntries.length,
+    totalWithOutcome: outcomeEntries.length,
+    totalWithBlockType: blockEntries.length,
+  };
 }
 
 function buildTeamMetrics(
@@ -621,6 +1103,8 @@ function buildTeamMetrics(
   const shotsByQuarter: [number, number, number, number] = [0, 0, 0, 0];
   const pcByQuarter: [number, number, number, number] = [0, 0, 0, 0];
   const actionsByQuarter: [number, number, number, number] = [0, 0, 0, 0];
+  const recoveriesByQuarter: [number, number, number, number] = [0, 0, 0, 0];
+  const turnoversByQuarter: [number, number, number, number] = [0, 0, 0, 0];
   const goalMinutes: number[] = [];
   const cardBreakdown: CardBreakdown = { green: 0, yellow: 0, red: 0 };
 
@@ -632,6 +1116,11 @@ function buildTeamMetrics(
   let circleEntries = 0;
   let shots = 0;
   let cards = 0;
+  let recoveries = 0;
+  let turnovers = 0;
+
+  const useOutcomeRecoveryFallback = mappingSets.recovery.size === 0;
+  const useOutcomeTurnoverFallback = mappingSets.turnover.size === 0;
 
   for (const ev of teamEvents) {
     const qIdx = (ev.quarter - 1) as 0 | 1 | 2 | 3;
@@ -670,12 +1159,28 @@ function buildTeamMetrics(
       if (color) cardBreakdown[color] += 1;
     }
 
+    if (
+      mappingSets.recovery.has(ev.category) ||
+      (useOutcomeRecoveryFallback && isRecoveryOutcomeText(ev.outcome))
+    ) {
+      recoveries += 1;
+      recoveriesByQuarter[qIdx] += 1;
+    }
+
+    if (
+      mappingSets.turnover.has(ev.category) ||
+      (useOutcomeTurnoverFallback && isTurnoverOutcomeText(ev.outcome))
+    ) {
+      turnovers += 1;
+      turnoversByQuarter[qIdx] += 1;
+    }
+
     if (countedAsAction) {
       actionsByQuarter[qIdx] += 1;
     }
   }
 
-  // Compute Penalty Corner conversions without double counting
+  // Track explicit goals already matched to PC events
   const matchedGoalTimestamps: number[] = [];
   let pcGoals = 0;
 
@@ -691,14 +1196,39 @@ function buildTeamMetrics(
     }
   }
 
-  for (const pcEv of pcEvents) {
-    if (isPcConvertedDescriptor(pcEv)) {
-      const alreadyMatched = matchedGoalTimestamps.some(
-        (t) => Math.abs(t - pcEv.timeSeconds) <= 20
-      );
-      if (!alreadyMatched) {
-        pcGoals += 1;
-      }
+  // Smart goal detection from Outcome column (for Excel sheets without separate "Gol" rows)
+  for (const ev of teamEvents) {
+    if (mappingSets.goal.has(ev.category)) continue;
+    const outcomeIsGoal = isGoalOutcomeText(ev.outcome);
+    const pcDescIsGoal =
+      mappingSets.penaltyCorner.has(ev.category) &&
+      ev.descriptors.some((d) => isGoalOutcomeText(d));
+
+    if (!outcomeIsGoal && !pcDescIsGoal) continue;
+
+    const alreadyHasExplicitGoalNear = goalEvents.some(
+      (g) => Math.abs(g.timeSeconds - ev.timeSeconds) <= 20
+    );
+    const alreadyCountedByPc = matchedGoalTimestamps.some(
+      (t) => Math.abs(t - ev.timeSeconds) <= 20
+    );
+
+    if (alreadyHasExplicitGoalNear || alreadyCountedByPc) continue;
+
+    const qIdx = (ev.quarter - 1) as 0 | 1 | 2 | 3;
+    if (outcomeIsGoal) {
+      goals += 1;
+      goalsByQuarter[qIdx] += 1;
+      goalMinutes.push(Math.max(1, Math.min(60, Math.ceil(ev.timeSeconds / 60))));
+      goalEvents.push(ev);
+    }
+
+    if (
+      mappingSets.penaltyCorner.has(ev.category) ||
+      isGoalFromPcDescriptor(ev)
+    ) {
+      pcGoals += 1;
+      matchedGoalTimestamps.push(ev.timeSeconds);
     }
   }
 
@@ -709,6 +1239,10 @@ function buildTeamMetrics(
       : 0;
   const shotPerEntryRate =
     circleEntries > 0 ? Math.round((shots / circleEntries) * 100) : 0;
+  const possessionBalance = recoveries - turnovers;
+  const recoveryTotal = recoveries + turnovers;
+  const recoveryRate =
+    recoveryTotal > 0 ? Math.round((recoveries / recoveryTotal) * 100) : 0;
 
   goalMinutes.sort((a, b) => a - b);
 
@@ -728,6 +1262,13 @@ function buildTeamMetrics(
     actionsByQuarter,
     shotsByQuarter,
     pcByQuarter,
+    recoveries,
+    turnovers,
+    possessionBalance,
+    recoveryRate,
+    recoveriesByQuarter,
+    turnoversByQuarter,
+    tacticalBreakdown: computeTacticalBreakdown(teamEvents, mappingSets),
   };
 }
 
@@ -742,6 +1283,8 @@ export function computeMatchStats(
     circleEntry: new Set(mapping.circleEntry),
     shot: new Set(mapping.shot),
     card: new Set(mapping.card),
+    recovery: new Set(mapping.recovery),
+    turnover: new Set(mapping.turnover),
   };
 
   const teamAEvents = events.filter((ev) => ev.team === teamAssignment.teamA);
@@ -776,6 +1319,7 @@ export function computeMatchStats(
     totalEvents: events.length,
     peakQuarter,
     quarterLeader,
+    tacticalBreakdown: computeTacticalBreakdown(events, mappingSets),
   };
 }
 

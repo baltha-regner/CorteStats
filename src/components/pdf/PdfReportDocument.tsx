@@ -6,6 +6,7 @@ interface PdfPageProps {
   metadata: MatchMetadata;
   stats: MatchStats;
   theme: ThemeMode;
+  totalPages?: 2 | 3;
 }
 
 const QUARTER_LABELS = ['Q1', 'Q2', 'Q3', 'Q4'] as const;
@@ -191,7 +192,12 @@ function PdfKpiRow({
   );
 }
 
-export function PdfReportPage1({ metadata, stats, theme }: PdfPageProps) {
+export function PdfReportPage1({
+  metadata,
+  stats,
+  theme,
+  totalPages = 2,
+}: PdfPageProps) {
   const palette = getSlidePalette(theme);
   const { teamA, teamB, totalEvents, peakQuarter } = stats;
   const displayScoreA = metadata.manualScoreOverride
@@ -224,7 +230,7 @@ export function PdfReportPage1({ metadata, stats, theme }: PdfPageProps) {
 
   return (
     <PdfPageShell
-      pageTag="REPORTE TÁCTICO · PÁG 1/2"
+      pageTag={`REPORTE TÁCTICO · PÁG 1/${totalPages}`}
       metadata={metadata}
       theme={theme}
     >
@@ -721,7 +727,12 @@ function PdfPcBlocks({
   );
 }
 
-export function PdfReportPage2({ metadata, stats, theme }: PdfPageProps) {
+export function PdfReportPage2({
+  metadata,
+  stats,
+  theme,
+  totalPages = 2,
+}: PdfPageProps) {
   const palette = getSlidePalette(theme);
   const { teamA, teamB, peakQuarter } = stats;
 
@@ -751,7 +762,7 @@ export function PdfReportPage2({ metadata, stats, theme }: PdfPageProps) {
 
   return (
     <PdfPageShell
-      pageTag="DESGLOSE TÁCTICO · PÁG 2/2"
+      pageTag={`DESGLOSE TÁCTICO · PÁG 2/${totalPages}`}
       metadata={metadata}
       theme={theme}
     >
@@ -1330,6 +1341,446 @@ export function PdfReportPage2({ metadata, stats, theme }: PdfPageProps) {
             ))}
           </tbody>
         </table>
+      </section>
+    </PdfPageShell>
+  );
+}
+
+function TacticalBarSection({
+  title,
+  subtitle,
+  accent,
+  total,
+  items,
+  palette,
+  maxRows = 6,
+  compact = false,
+  highlightColorFn,
+}: {
+  title: string;
+  subtitle: string;
+  accent: string;
+  total: number;
+  items: { label: string; count: number; pct: number; goals: number }[];
+  palette: SlidePalette;
+  maxRows?: number;
+  compact?: boolean;
+  highlightColorFn?: (label: string) => string;
+}) {
+  const topItems = items.slice(0, maxRows);
+  const maxCount = Math.max(...topItems.map((i) => i.count), 1);
+
+  return (
+    <section
+      className={`shrink-0 border-[1.5px] ${compact ? 'p-[11px]' : 'p-[14px]'}`}
+      style={{
+        borderColor: palette.borderMedium,
+        backgroundColor: palette.cardBg,
+      }}
+    >
+      <div
+        className={`${compact ? 'mb-[7px] pb-[5px]' : 'mb-[10px] pb-[7px]'} flex items-center justify-between border-b`}
+        style={{ borderColor: palette.borderLight }}
+      >
+        <div className="flex items-center gap-[8px]">
+          <span
+            className="inline-block h-[10px] w-[10px]"
+            style={{ backgroundColor: accent }}
+          />
+          <span
+            className="text-[11.5px] font-extrabold uppercase tracking-[0.08em]"
+            style={{ color: palette.textPrimary }}
+          >
+            {title}
+          </span>
+          <span
+            className="text-[8.5px] font-medium tracking-[0.12em] tabular-nums-mono"
+            style={{ color: palette.textMuted }}
+          >
+            {subtitle}
+          </span>
+        </div>
+        <span
+          className="text-[10px] font-bold tracking-[0.12em] tabular-nums-mono"
+          style={{ color: palette.textSecondary }}
+        >
+          {total} REG.
+        </span>
+      </div>
+
+      {topItems.length === 0 ? (
+        <div
+          className="border border-dashed px-[12px] py-[10px] text-center text-[9.5px] font-semibold tracking-[0.12em] tabular-nums-mono"
+          style={{ borderColor: palette.borderMedium, color: palette.textMuted }}
+        >
+          SIN DATOS EN ESTA COLUMNA
+        </div>
+      ) : (
+        <div className={compact ? 'space-y-[6px]' : 'space-y-[8px]'}>
+          {topItems.map((item) => {
+            const barColor = highlightColorFn
+              ? highlightColorFn(item.label)
+              : accent;
+            const widthPct = Math.max(4, Math.round((item.count / maxCount) * 100));
+
+            return (
+              <div
+                key={item.label}
+                className="grid grid-cols-[150px_1fr_92px] items-center gap-[10px]"
+              >
+                <div className="flex min-w-0 items-center justify-between gap-[6px]">
+                  <span
+                    className="truncate text-[10.5px] font-bold"
+                    style={{ color: palette.textPrimary }}
+                  >
+                    {item.label}
+                  </span>
+                </div>
+
+                <div
+                  className={`${compact ? 'h-[11px]' : 'h-[14px]'} w-full overflow-hidden`}
+                  style={{ backgroundColor: palette.trackBg }}
+                >
+                  <div
+                    className="h-full"
+                    style={{
+                      width: `${widthPct}%`,
+                      backgroundColor: barColor,
+                    }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-[6px] tabular-nums-mono">
+                  <span
+                    className="text-[10.5px] font-bold"
+                    style={{ color: palette.textPrimary }}
+                  >
+                    {item.count}
+                  </span>
+                  <span
+                    className="text-[9px] font-semibold"
+                    style={{ color: palette.textSecondary }}
+                  >
+                    ({item.pct}%)
+                  </span>
+                  {item.goals > 0 && (
+                    <span className="bg-[#22C55E] px-[4px] py-[1px] text-[8px] font-extrabold text-[#0A192F]">
+                      {item.goals}G
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function PdfReportPage3({ metadata, stats, theme }: PdfPageProps) {
+  const palette = getSlidePalette(theme);
+  const tb = stats.tacticalBreakdown;
+  const own = stats.teamA;
+  const hasPossession = own.recoveries > 0 || own.turnovers > 0;
+
+  const outcomeColor = (label: string) => {
+    const lower = label.toLowerCase();
+    if (lower.includes('gol') || lower.includes('convertid')) return '#22C55E';
+    if (lower.includes('bloque') || lower.includes('desviad')) return '#EF4444';
+    return '#38BDF8';
+  };
+
+  const topExec = tb.executions[0]?.label ?? '—';
+  const topOutcome = tb.outcomes[0]?.label ?? '—';
+  const topBlock = tb.blockTypes[0]?.label ?? '—';
+
+  const recTotal = own.recoveries + own.turnovers;
+  const recPct = recTotal > 0 ? Math.round((own.recoveries / recTotal) * 100) : 50;
+  const turnPct = 100 - recPct;
+  const balLabel =
+    own.possessionBalance > 0
+      ? `+${own.possessionBalance}`
+      : `${own.possessionBalance}`;
+
+  return (
+    <PdfPageShell
+      pageTag={
+        hasPossession
+          ? 'POSESIÓN, EJECUCIÓN Y BLOQUEO · PÁG 3/3'
+          : 'EJECUCIÓN Y BLOQUEO · PÁG 3/3'
+      }
+      metadata={metadata}
+      theme={theme}
+    >
+      {/* Title */}
+      <div className="mb-[10px] shrink-0">
+        <div className="text-[10px] font-bold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
+          ANÁLISIS DE PLANILLA // DETALLE TÁCTICO
+        </div>
+        <h1
+          className="mt-[2px] text-[24px] font-extrabold uppercase leading-[1.05] tracking-[-0.02em]"
+          style={{ color: palette.textPrimary }}
+        >
+          {hasPossession
+            ? 'Posesión, Ejecución y Bloqueo'
+            : 'Ejecución, Resultado y Bloqueo'}
+        </h1>
+      </div>
+
+      {/* Own Team Possession Balance (Recoveries vs Turnovers) */}
+      {hasPossession && (
+        <section
+          className="mb-[10px] shrink-0 border-2 p-[12px]"
+          style={{
+            borderColor: palette.borderStrong,
+            backgroundColor: palette.cardBg,
+          }}
+        >
+          <div
+            className="mb-[8px] flex items-center justify-between border-b pb-[5px]"
+            style={{ borderColor: palette.borderLight }}
+          >
+            <span
+              className="text-[10.5px] font-extrabold uppercase tracking-[0.1em] tabular-nums-mono"
+              style={{ color: palette.textPrimary }}
+            >
+              BALANCE DE POSESIÓN · EQUIPO PROPIO ({metadata.teamAName})
+            </span>
+            <span
+              className="px-[7px] py-[2px] text-[9px] font-bold tracking-[0.1em] tabular-nums-mono"
+              style={{
+                backgroundColor:
+                  own.possessionBalance >= 0 ? '#22C55E' : '#EF4444',
+                color: own.possessionBalance >= 0 ? '#0A192F' : '#FFFFFF',
+              }}
+            >
+              BAL. {balLabel} ({own.recoveryRate}%)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-[1.15fr_1fr] items-center gap-[14px]">
+            <div>
+              <div className="mb-[6px] flex items-end justify-between tabular-nums-mono">
+                <div>
+                  <div
+                    className="text-[8px] font-bold tracking-[0.14em]"
+                    style={{ color: palette.textMuted }}
+                  >
+                    RECUPERACIONES
+                  </div>
+                  <div className="text-[28px] font-bold leading-none text-[#22C55E]">
+                    {own.recoveries}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div
+                    className="text-[8px] font-bold tracking-[0.14em]"
+                    style={{ color: palette.textMuted }}
+                  >
+                    PÉRDIDAS
+                  </div>
+                  <div className="text-[28px] font-bold leading-none text-[#EF4444]">
+                    {own.turnovers}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="flex h-[10px] w-full overflow-hidden"
+                style={{ backgroundColor: palette.trackBg }}
+              >
+                <div
+                  className="h-full bg-[#22C55E]"
+                  style={{ width: `${recPct}%` }}
+                />
+                <div
+                  className="h-full w-[2px] shrink-0"
+                  style={{ backgroundColor: palette.dividerBg }}
+                />
+                <div
+                  className="h-full bg-[#EF4444]"
+                  style={{ width: `${turnPct}%` }}
+                />
+              </div>
+            </div>
+
+            <table className="w-full border-collapse text-center text-[9.5px] tabular-nums-mono">
+              <thead>
+                <tr
+                  className="border-b font-bold"
+                  style={{
+                    borderColor: palette.borderLight,
+                    color: palette.textSecondary,
+                  }}
+                >
+                  <th className="py-[3px] text-left">CUARTO</th>
+                  <th className="py-[3px]">Q1</th>
+                  <th className="py-[3px]">Q2</th>
+                  <th className="py-[3px]">Q3</th>
+                  <th className="py-[3px]">Q4</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  className="border-b font-bold"
+                  style={{ borderColor: palette.borderLight }}
+                >
+                  <td className="py-[3px] text-left text-[#22C55E]">REC.</td>
+                  {own.recoveriesByQuarter.map((v, i) => (
+                    <td
+                      key={i}
+                      className="py-[3px]"
+                      style={{ color: palette.textPrimary }}
+                    >
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+                <tr
+                  className="border-b font-bold"
+                  style={{ borderColor: palette.borderLight }}
+                >
+                  <td className="py-[3px] text-left text-[#EF4444]">PÉR.</td>
+                  {own.turnoversByQuarter.map((v, i) => (
+                    <td
+                      key={i}
+                      className="py-[3px]"
+                      style={{ color: palette.textPrimary }}
+                    >
+                      {v}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="font-bold">
+                  <td
+                    className="py-[3px] text-left"
+                    style={{ color: palette.textMuted }}
+                  >
+                    BAL.
+                  </td>
+                  {own.recoveriesByQuarter.map((rec, i) => {
+                    const b = rec - own.turnoversByQuarter[i];
+                    return (
+                      <td
+                        key={i}
+                        className="py-[3px]"
+                        style={{
+                          color:
+                            b > 0
+                              ? '#22C55E'
+                              : b < 0
+                                ? '#EF4444'
+                                : palette.textSecondary,
+                        }}
+                      >
+                        {b > 0 ? `+${b}` : b}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* 3 Breakdown Sections */}
+      <div className="flex min-h-0 flex-1 flex-col justify-between gap-[10px]">
+        <TacticalBarSection
+          title="Ejecución"
+          subtitle="CÓMO SE EJECUTÓ LA ACCIÓN"
+          accent="#38BDF8"
+          total={tb.totalWithExecution}
+          items={tb.executions}
+          palette={palette}
+          maxRows={hasPossession ? 4 : 6}
+          compact={hasPossession}
+        />
+
+        <TacticalBarSection
+          title="Resultado"
+          subtitle="DESENLACE DE CADA EVENTO"
+          accent="#22C55E"
+          total={tb.totalWithOutcome}
+          items={tb.outcomes}
+          palette={palette}
+          maxRows={hasPossession ? 4 : 6}
+          compact={hasPossession}
+          highlightColorFn={outcomeColor}
+        />
+
+        <TacticalBarSection
+          title="Tipo de Bloqueo"
+          subtitle="RESPUESTA DEFENSIVA RIVAL"
+          accent="#EF4444"
+          total={tb.totalWithBlockType}
+          items={tb.blockTypes}
+          palette={palette}
+          maxRows={hasPossession ? 4 : 6}
+          compact={hasPossession}
+        />
+      </div>
+
+      {/* Bottom Summary Insight Strip */}
+      <section
+        className="mt-[10px] grid shrink-0 grid-cols-3 border-2"
+        style={{
+          borderColor: palette.borderStrong,
+          backgroundColor: palette.cardBg,
+        }}
+      >
+        <div
+          className="min-w-0 border-r px-[12px] py-[8px]"
+          style={{ borderColor: palette.borderMedium }}
+        >
+          <div
+            className="text-[8px] font-bold tracking-[0.14em] tabular-nums-mono"
+            style={{ color: palette.textMuted }}
+          >
+            EJECUCIÓN PRINCIPAL
+          </div>
+          <div
+            className="mt-[2px] truncate text-[13px] font-bold uppercase tabular-nums-mono"
+            style={{ color: palette.textPrimary }}
+          >
+            {topExec}
+          </div>
+        </div>
+        <div
+          className="min-w-0 border-r px-[12px] py-[8px]"
+          style={{ borderColor: palette.borderMedium }}
+        >
+          <div
+            className="text-[8px] font-bold tracking-[0.14em] tabular-nums-mono"
+            style={{ color: palette.textMuted }}
+          >
+            RESULTADO FRECUENTE
+          </div>
+          <div
+            className="mt-[2px] truncate text-[13px] font-bold uppercase tabular-nums-mono"
+            style={{ color: palette.textPrimary }}
+          >
+            {topOutcome}
+          </div>
+        </div>
+        <div
+          className="min-w-0 px-[12px] py-[8px]"
+          style={{ backgroundColor: palette.teamBTotalBg }}
+        >
+          <div
+            className="text-[8px] font-bold tracking-[0.14em] tabular-nums-mono"
+            style={{ color: palette.textSecondary }}
+          >
+            BLOQUEO FRECUENTE
+          </div>
+          <div
+            className="mt-[2px] truncate text-[13px] font-bold uppercase tabular-nums-mono"
+            style={{ color: palette.textPrimary }}
+          >
+            {topBlock}
+          </div>
+        </div>
       </section>
     </PdfPageShell>
   );
