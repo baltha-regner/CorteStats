@@ -186,7 +186,9 @@ function normalizeOptionalYouTubeRef(input: string | undefined): string | undefi
   ) {
     return `https://${trimmed}`.slice(0, 500);
   }
-  return trimmed.slice(0, 500);
+  throw new Error(
+    'El enlace de YouTube no es válido. Usá una URL completa (https://...) o el ID del video.'
+  );
 }
 
 function stripUndefined<T>(value: T): T {
@@ -611,11 +613,8 @@ export function buildVideoCatMatchPayload(
     }
   }
 
-  const seasonCandidate = isoDate.slice(0, 4);
-  const season = /^20[0-9]{2}$/.test(seasonCandidate)
-    ? seasonCandidate
-    : undefined;
-
+  // NOTE: `season` is intentionally omitted for compatibility with the currently
+  // deployed VideoCAT firestore.rules (VideoCAT derives season from `date`).
   const payload: VideoCatMatch = {
     id,
     teamId: validTeamId,
@@ -649,10 +648,6 @@ export function buildVideoCatMatchPayload(
     payload.venue = clampStr(venue, 120);
   } else if (existingMatch?.venue && existingMatch.venue.trim()) {
     payload.venue = clampStr(existingMatch.venue, 120);
-  }
-
-  if (season) {
-    payload.season = season;
   }
 
   return stripUndefined(payload);
