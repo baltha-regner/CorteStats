@@ -224,6 +224,12 @@ export function parseMatchJson(jsonText: string): SavedMatchRecord {
     }
   }
 
+  const sanitizeOptionalHex = (val: unknown): string | undefined => {
+    if (typeof val !== 'string') return undefined;
+    const trimmed = val.trim();
+    return /^#[0-9a-fA-F]{6}$/.test(trimmed) ? trimmed.toUpperCase() : undefined;
+  };
+
   const metadata: MatchMetadata = {
     teamAName:
       typeof rawMeta.teamAName === 'string' && rawMeta.teamAName.trim()
@@ -233,6 +239,8 @@ export function parseMatchJson(jsonText: string): SavedMatchRecord {
       typeof rawMeta.teamBName === 'string' && rawMeta.teamBName.trim()
         ? rawMeta.teamBName.trim()
         : 'Equipo B',
+    teamAColor: sanitizeOptionalHex(rawMeta.teamAColor),
+    teamBColor: sanitizeOptionalHex(rawMeta.teamBColor),
     scoreA:
       typeof rawMeta.scoreA === 'number' && Number.isFinite(rawMeta.scoreA)
         ? rawMeta.scoreA

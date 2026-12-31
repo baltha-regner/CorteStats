@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
+  ChevronDown,
+  ChevronUp,
   Columns3,
+  Palette,
   RotateCcw,
   Sparkles,
   Tag,
@@ -17,6 +21,14 @@ import {
   type TagMapping,
   type TeamAssignment,
 } from '../types';
+import {
+  DEFAULT_CLUB_COLORS,
+  isLightColor,
+  normalizeHex,
+  type ClubColorConfig,
+  type ClubColorPreset,
+} from '../utils/themePalette';
+import { ClubColorsPanel } from './ClubColorsPanel';
 
 interface ConfigStepProps {
   dataset: ParsedDataset;
@@ -24,12 +36,18 @@ interface ConfigStepProps {
   mapping: TagMapping;
   teamAssignment: TeamAssignment;
   stats: MatchStats;
+  appAccent: string;
+  defaultColors: ClubColorConfig;
   onMetadataChange: (patch: Partial<MatchMetadata>) => void;
   onToggleTag: (metric: MetricKey, category: string) => void;
   onAutoMap: () => void;
   onTeamAssignmentChange: (patch: Partial<TeamAssignment>) => void;
   onSwapTeams: () => void;
   onColumnMappingChange: (patch: Partial<ColumnMapping>) => void;
+  onChangeAppAccent: (hex: string) => void;
+  onApplyColorPreset: (preset: ClubColorPreset) => void;
+  onSaveColorsAsDefault: () => void;
+  onResetColorsToCat: () => void;
 }
 
 const COLUMN_FIELDS: Array<{
@@ -38,11 +56,11 @@ const COLUMN_FIELDS: Array<{
   accent: string;
   allowEmpty: boolean;
 }> = [
-  { key: 'category', label: 'Evento / Categoría', accent: '#0A192F', allowEmpty: false },
-  { key: 'team', label: 'Equipo', accent: '#38BDF8', allowEmpty: true },
-  { key: 'time', label: 'Tiempo / Minuto', accent: '#0A192F', allowEmpty: true },
-  { key: 'quarter', label: 'Cuarto (Q1–Q4)', accent: '#0A192F', allowEmpty: true },
-  { key: 'execution', label: 'Ejecución', accent: '#38BDF8', allowEmpty: true },
+  { key: 'category', label: 'Evento / Categoría', accent: '#1A0B0D', allowEmpty: false },
+  { key: 'team', label: 'Equipo', accent: '#E11D2E', allowEmpty: true },
+  { key: 'time', label: 'Tiempo / Minuto', accent: '#1A0B0D', allowEmpty: true },
+  { key: 'quarter', label: 'Cuarto (Q1–Q4)', accent: '#1A0B0D', allowEmpty: true },
+  { key: 'execution', label: 'Ejecución', accent: '#E11D2E', allowEmpty: true },
   { key: 'outcome', label: 'Resultado', accent: '#22C55E', allowEmpty: true },
   { key: 'blockType', label: 'Tipo de Bloqueo', accent: '#EF4444', allowEmpty: true },
 ];
@@ -59,22 +77,22 @@ function BreakdownPreviewCard({
   items: TacticalCountItem[];
 }) {
   return (
-    <div className="border border-[#0A192F]/20 bg-[#F8FAFC] p-3 dark:border-slate-700 dark:bg-[#091426]">
-      <div className="mb-2 flex items-center justify-between border-b border-[#0A192F]/12 pb-1.5 dark:border-slate-700">
-        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A192F] dark:text-[#F8FAFC]">
+    <div className="border border-[#1A0B0D]/20 bg-[#F8FAFC] p-3 dark:border-[#3D2227] dark:bg-[#14090B]">
+      <div className="mb-2 flex items-center justify-between border-b border-[#1A0B0D]/12 pb-1.5 dark:border-[#3D2227]">
+        <span className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1A0B0D] dark:text-[#F8FAFC]">
           <span
             className="inline-block h-2.5 w-2.5"
             style={{ backgroundColor: accent }}
           />
           {title}
         </span>
-        <span className="text-[10px] font-bold text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+        <span className="text-[10px] font-bold text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
           {total} reg.
         </span>
       </div>
 
       {items.length === 0 ? (
-        <p className="text-[11px] text-[#0F172A]/50 dark:text-slate-500">
+        <p className="text-[11px] text-[#2A1518]/50 dark:text-slate-400/75">
           Sin datos detectados. Elegí la columna arriba si tu planilla lo
           incluye.
         </p>
@@ -83,10 +101,10 @@ function BreakdownPreviewCard({
           {items.slice(0, 6).map((item) => (
             <span
               key={item.label}
-              className="inline-flex items-center gap-1 border border-[#0A192F]/20 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+              className="inline-flex items-center gap-1 border border-[#1A0B0D]/20 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#1A0B0D] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200"
             >
               <span>{item.label}</span>
-              <strong className="text-[#38BDF8]">{item.count}</strong>
+              <strong style={{ color: 'var(--cs-accent)' }}>{item.count}</strong>
               <span className="opacity-60">({item.pct}%)</span>
             </span>
           ))}
@@ -102,13 +120,30 @@ export function ConfigStep({
   mapping,
   teamAssignment,
   stats,
+  appAccent,
+  defaultColors,
   onMetadataChange,
   onToggleTag,
   onAutoMap,
   onTeamAssignmentChange,
   onSwapTeams,
   onColumnMappingChange,
+  onChangeAppAccent,
+  onApplyColorPreset,
+  onSaveColorsAsDefault,
+  onResetColorsToCat,
 }: ConfigStepProps) {
+  const [colorsExpanded, setColorsExpanded] = useState(false);
+
+  const teamAColor = normalizeHex(
+    metadata.teamAColor,
+    defaultColors.teamAColor ?? DEFAULT_CLUB_COLORS.teamAColor
+  );
+  const teamBColor = normalizeHex(
+    metadata.teamBColor,
+    defaultColors.teamBColor ?? DEFAULT_CLUB_COLORS.teamBColor
+  );
+
   const countEventsForMetric = (metric: MetricKey) => {
     const set = new Set(mapping[metric]);
     return dataset.events.filter((ev) => set.has(ev.category)).length;
@@ -121,20 +156,26 @@ export function ConfigStep({
   return (
     <section
       id="paso-2"
-      className="border-2 border-[#0A192F] bg-[#F8FAFC] shadow-[4px_4px_0px_#0A192F] dark:border-[#38BDF8]/45 dark:bg-[#0A192F] dark:shadow-[4px_4px_0px_#020617]"
+      className="border-2 border-[#1A0B0D] bg-[#FFFFFF] shadow-[4px_4px_0px_#1A0B0D] dark:border-[var(--cs-accent-border)] dark:bg-[#1B0C0F] dark:shadow-[4px_4px_0px_#080304]"
     >
       {/* Section Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#0A192F] bg-[#F4F6F8] px-6 py-4 dark:border-[#38BDF8]/35 dark:bg-[#0D203B]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#1A0B0D] bg-[#F4F6F8] px-6 py-4 dark:border-[var(--cs-accent-border)] dark:bg-[#241216]">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#0A192F] bg-[#0A192F] text-xs font-bold text-white tabular-nums-mono dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F]">
+          <span
+            className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#1A0B0D] text-xs font-bold tabular-nums-mono dark:border-white/40"
+            style={{
+              backgroundColor: 'var(--cs-accent)',
+              color: 'var(--cs-accent-text)',
+            }}
+          >
             02
           </span>
           <div>
-            <h2 className="text-base font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+            <h2 className="text-base font-extrabold uppercase tracking-wide text-[#1A0B0D] dark:text-[#F8FAFC]">
               Configuración y mapeo rápido
             </h2>
-            <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
-              DATOS DEL PARTIDO · COLUMNAS EXCEL/CSV · ETIQUETAS
+            <p className="text-xs font-medium text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
+              DATOS DEL PARTIDO · COLORES DEL CLUB · COLUMNAS · ETIQUETAS
             </p>
           </div>
         </div>
@@ -142,7 +183,7 @@ export function ConfigStep({
         <button
           type="button"
           onClick={onAutoMap}
-          className="inline-flex cursor-pointer items-center gap-1.5 border border-[#0A192F] bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#38BDF8] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8] dark:hover:bg-[#38BDF8] dark:hover:text-[#0A192F]"
+          className="inline-flex cursor-pointer items-center gap-1.5 border border-[#1A0B0D] bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[var(--cs-accent)] hover:text-[var(--cs-accent-text)] dark:border-[#55343A] dark:bg-[#1C0D10] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)]"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Auto-detectar etiquetas
@@ -152,40 +193,90 @@ export function ConfigStep({
       <div className="space-y-6 p-6">
         {/* Editable Match Fields */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {/* Team A Name */}
-          <label className="block">
-            <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
-              <span className="inline-block h-2.5 w-2.5 bg-[#38BDF8]" />
+          {/* Team A Name + Quick Color Swatch */}
+          <div>
+            <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-slate-200">
+              <span
+                className="inline-block h-2.5 w-2.5 border"
+                style={{
+                  backgroundColor: teamAColor,
+                  borderColor: isLightColor(teamAColor) ? '#1A0B0D' : teamAColor,
+                }}
+              />
               Equipo A (Propio / Local)
             </span>
-            <input
-              type="text"
-              value={metadata.teamAName}
-              onChange={(e) => onMetadataChange({ teamAName: e.target.value })}
-              placeholder="Ej: Lomas Athletic"
-              className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-sm font-semibold text-[#0A192F] outline-none transition focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:placeholder:text-slate-500"
-            />
-          </label>
+            <div className="flex items-stretch gap-1.5">
+              <input
+                type="text"
+                value={metadata.teamAName}
+                onChange={(e) => onMetadataChange({ teamAName: e.target.value })}
+                placeholder="Ej: CAT"
+                className="min-w-0 flex-1 border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-sm font-semibold text-[#1A0B0D] outline-none transition focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC] dark:placeholder:text-slate-500"
+              />
+              <label
+                title={`Color de ${metadata.teamAName} (${teamAColor})`}
+                className="relative inline-flex w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-[1.5px] border-[#1A0B0D] dark:border-slate-300"
+                style={{ backgroundColor: teamAColor }}
+              >
+                <input
+                  type="color"
+                  value={teamAColor}
+                  onChange={(e) =>
+                    onMetadataChange({
+                      teamAColor: e.target.value.toUpperCase(),
+                    })
+                  }
+                  aria-label="Color Equipo A"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </label>
+            </div>
+          </div>
 
-          {/* Team B Name */}
-          <label className="block">
-            <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
-              <span className="inline-block h-2.5 w-2.5 bg-[#EF4444]" />
+          {/* Team B Name + Quick Color Swatch */}
+          <div>
+            <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-slate-200">
+              <span
+                className="inline-block h-2.5 w-2.5 border"
+                style={{
+                  backgroundColor: teamBColor,
+                  borderColor: isLightColor(teamBColor) ? '#1A0B0D' : teamBColor,
+                }}
+              />
               Equipo B (Visitante)
             </span>
-            <input
-              type="text"
-              value={metadata.teamBName}
-              onChange={(e) => onMetadataChange({ teamBName: e.target.value })}
-              placeholder="Ej: GEBA"
-              className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-sm font-semibold text-[#0A192F] outline-none transition focus:border-[#EF4444] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:placeholder:text-slate-500"
-            />
-          </label>
+            <div className="flex items-stretch gap-1.5">
+              <input
+                type="text"
+                value={metadata.teamBName}
+                onChange={(e) => onMetadataChange({ teamBName: e.target.value })}
+                placeholder="Ej: Rival"
+                className="min-w-0 flex-1 border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-sm font-semibold text-[#1A0B0D] outline-none transition focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC] dark:placeholder:text-slate-500"
+              />
+              <label
+                title={`Color de ${metadata.teamBName} (${teamBColor})`}
+                className="relative inline-flex w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden border-[1.5px] border-[#1A0B0D] dark:border-slate-300"
+                style={{ backgroundColor: teamBColor }}
+              >
+                <input
+                  type="color"
+                  value={teamBColor}
+                  onChange={(e) =>
+                    onMetadataChange({
+                      teamBColor: e.target.value.toUpperCase(),
+                    })
+                  }
+                  aria-label="Color Equipo B"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </label>
+            </div>
+          </div>
 
           {/* Score Override */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
+              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-slate-200">
                 Resultado final
               </span>
               {metadata.manualScoreOverride && (
@@ -198,7 +289,8 @@ export function ConfigStep({
                       scoreB: stats.teamB.goals,
                     })
                   }
-                  className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] hover:underline tabular-nums-mono"
+                  className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold uppercase tracking-wider hover:underline tabular-nums-mono"
+                  style={{ color: 'var(--cs-accent)' }}
                 >
                   <RotateCcw className="h-3 w-3" />
                   Auto ({stats.teamA.goals}–{stats.teamB.goals})
@@ -220,9 +312,9 @@ export function ConfigStep({
                     scoreA: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
-                className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-center text-sm font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-center text-sm font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
               />
-              <span className="font-bold text-[#0A192F]/40 tabular-nums-mono dark:text-slate-500">
+              <span className="font-bold text-[#1A0B0D]/40 tabular-nums-mono dark:text-slate-500">
                 –
               </span>
               <input
@@ -239,14 +331,14 @@ export function ConfigStep({
                     scoreB: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
-                className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-center text-sm font-bold text-[#0A192F] outline-none focus:border-[#EF4444] tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-center text-sm font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
               />
             </div>
           </div>
 
           {/* Tournament */}
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-slate-200">
               Torneo / Fecha
             </span>
             <input
@@ -254,13 +346,13 @@ export function ConfigStep({
               value={metadata.tournament}
               onChange={(e) => onMetadataChange({ tournament: e.target.value })}
               placeholder="Ej: METROPOLITANO A · FECHA 12"
-              className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-sm font-semibold text-[#0A192F] outline-none transition focus:border-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:focus:border-[#38BDF8]"
+              className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-sm font-semibold text-[#1A0B0D] outline-none transition focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
             />
           </label>
 
           {/* Match Date */}
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-slate-200">
               Fecha del partido
             </span>
             <input
@@ -268,13 +360,13 @@ export function ConfigStep({
               value={metadata.matchDate}
               onChange={(e) => onMetadataChange({ matchDate: e.target.value })}
               placeholder="Ej: 18 OCT 2026"
-              className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-sm font-semibold text-[#0A192F] outline-none transition focus:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:focus:border-[#38BDF8]"
+              className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-sm font-semibold text-[#1A0B0D] outline-none transition focus:border-[var(--cs-accent)] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
             />
           </label>
 
           {/* Footer Handle */}
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-slate-200">
+            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-slate-200">
               Handle de footer
             </span>
             <input
@@ -282,19 +374,93 @@ export function ConfigStep({
               value={metadata.footerHandle}
               onChange={(e) => onMetadataChange({ footerHandle: e.target.value })}
               placeholder="@corte.tactico"
-              className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-sm font-semibold text-[#0A192F] outline-none transition focus:border-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:focus:border-[#38BDF8]"
+              className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-sm font-semibold text-[#1A0B0D] outline-none transition focus:border-[var(--cs-accent)] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
             />
           </label>
         </div>
 
+        {/* Collapsible Club & Team Colors Panel */}
+        <div className="border-[1.5px] border-[#1A0B0D]/20 bg-[#F4F6F8] dark:border-[#3D2227] dark:bg-[#14090B]">
+          <button
+            type="button"
+            onClick={() => setColorsExpanded((v) => !v)}
+            aria-expanded={colorsExpanded}
+            className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Palette
+                className="h-4 w-4 shrink-0"
+                style={{ color: 'var(--cs-accent)' }}
+              />
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-[#F8FAFC]">
+                Colores del club y equipos
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 border border-[#1A0B0D]/20 bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#1A0B0D] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200">
+                  <span
+                    className="inline-block h-2.5 w-2.5 border border-[#1A0B0D]/40"
+                    style={{ backgroundColor: appAccent }}
+                  />
+                  APP
+                </span>
+                <span className="inline-flex items-center gap-1 border border-[#1A0B0D]/20 bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#1A0B0D] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200">
+                  <span
+                    className="inline-block h-2.5 w-2.5 border border-[#1A0B0D]/40"
+                    style={{ backgroundColor: teamAColor }}
+                  />
+                  A
+                </span>
+                <span className="inline-flex items-center gap-1 border border-[#1A0B0D]/20 bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#1A0B0D] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200">
+                  <span
+                    className="inline-block h-2.5 w-2.5 border border-[#1A0B0D]/40"
+                    style={{ backgroundColor: teamBColor }}
+                  />
+                  B
+                </span>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
+              {colorsExpanded ? 'Ocultar' : 'Cambiar colores / presets'}
+              {colorsExpanded ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </span>
+          </button>
+
+          {colorsExpanded && (
+            <div className="border-t border-[#1A0B0D]/15 p-4 dark:border-[#3D2227]">
+              <ClubColorsPanel
+                appAccent={appAccent}
+                teamAColor={teamAColor}
+                teamBColor={teamBColor}
+                teamAName={metadata.teamAName}
+                teamBName={metadata.teamBName}
+                defaultColors={defaultColors}
+                onChangeAppAccent={onChangeAppAccent}
+                onChangeTeamAColor={(hex) =>
+                  onMetadataChange({ teamAColor: hex })
+                }
+                onChangeTeamBColor={(hex) =>
+                  onMetadataChange({ teamBColor: hex })
+                }
+                onApplyPreset={onApplyColorPreset}
+                onSaveAsDefault={onSaveColorsAsDefault}
+                onResetToCat={onResetColorsToCat}
+              />
+            </div>
+          )}
+        </div>
+
         {/* Manual Quarter-by-Quarter Goals Editor */}
-        <div className="border-[1.5px] border-[#0A192F]/20 bg-[#F4F6F8] p-4 dark:border-slate-700 dark:bg-[#091426]">
+        <div className="border-[1.5px] border-[#1A0B0D]/20 bg-[#F4F6F8] p-4 dark:border-[#3D2227] dark:bg-[#14090B]">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="block text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-[#F8FAFC]">
+              <span className="block text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-[#F8FAFC]">
                 Goles por cuarto (Q1–Q4)
               </span>
-              <span className="text-[11px] text-[#0F172A]/60 dark:text-slate-400">
+              <span className="text-[11px] text-[#2A1518]/65 dark:text-slate-400">
                 Si tu planilla no trae minuto o cuarto, corregí los parciales
                 acá (se reflejan en placas, PDF y VideoCAT).
               </span>
@@ -308,7 +474,7 @@ export function ConfigStep({
                     manualScoreOverride: false,
                   })
                 }
-                className="inline-flex cursor-pointer items-center gap-1 border border-[#38BDF8] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] transition hover:bg-[#38BDF8] hover:text-[#0A192F] tabular-nums-mono dark:bg-[#0F1E36]"
+                className="inline-flex cursor-pointer items-center gap-1 border border-[var(--cs-accent)] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--cs-accent)] transition hover:bg-[var(--cs-accent)] hover:text-[var(--cs-accent-text)] tabular-nums-mono dark:bg-[#241216]"
               >
                 <RotateCcw className="h-3 w-3" />
                 Restaurar auto
@@ -342,9 +508,9 @@ export function ConfigStep({
               return (
                 <div
                   key={qLabel}
-                  className="border border-[#0A192F]/20 bg-white p-2.5 dark:border-slate-700 dark:bg-[#0F1E36]"
+                  className="border border-[#1A0B0D]/20 bg-white p-2.5 dark:border-[#3D2227] dark:bg-[#241216]"
                 >
-                  <div className="mb-1.5 text-center text-[10px] font-extrabold tracking-[0.16em] text-[#0F172A]/70 tabular-nums-mono dark:text-slate-300">
+                  <div className="mb-1.5 text-center text-[10px] font-extrabold tracking-[0.16em] text-[#2A1518]/70 tabular-nums-mono dark:text-slate-300">
                     {qLabel}
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -357,9 +523,14 @@ export function ConfigStep({
                       onChange={(e) =>
                         updateQuarterGoal('teamA', Number(e.target.value))
                       }
-                      className="w-full border border-[#38BDF8]/70 bg-[#F8FAFC] px-1.5 py-1 text-center text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] tabular-nums-mono dark:bg-[#091426] dark:text-[#F8FAFC]"
+                      style={{
+                        borderColor: isLightColor(teamAColor)
+                          ? '#1A0B0D'
+                          : teamAColor,
+                      }}
+                      className="w-full border-[1.5px] bg-[#F8FAFC] px-1.5 py-1 text-center text-xs font-bold text-[#1A0B0D] outline-none tabular-nums-mono dark:bg-[#14090B] dark:text-[#F8FAFC]"
                     />
-                    <span className="text-xs font-bold text-[#0A192F]/35 dark:text-slate-500">
+                    <span className="text-xs font-bold text-[#1A0B0D]/35 dark:text-slate-500">
                       –
                     </span>
                     <input
@@ -371,7 +542,12 @@ export function ConfigStep({
                       onChange={(e) =>
                         updateQuarterGoal('teamB', Number(e.target.value))
                       }
-                      className="w-full border border-[#EF4444]/70 bg-[#F8FAFC] px-1.5 py-1 text-center text-xs font-bold text-[#0A192F] outline-none focus:border-[#EF4444] tabular-nums-mono dark:bg-[#091426] dark:text-[#F8FAFC]"
+                      style={{
+                        borderColor: isLightColor(teamBColor)
+                          ? '#1A0B0D'
+                          : teamBColor,
+                      }}
+                      className="w-full border-[1.5px] bg-[#F8FAFC] px-1.5 py-1 text-center text-xs font-bold text-[#1A0B0D] outline-none tabular-nums-mono dark:bg-[#14090B] dark:text-[#F8FAFC]"
                     />
                   </div>
                 </div>
@@ -382,15 +558,18 @@ export function ConfigStep({
 
         {/* Column Mapping for Excel / CSV spreadsheets */}
         {hasTabularColumns && dataset.columns && dataset.columnMapping && (
-          <div className="border-t-[1.5px] border-[#0A192F]/15 pt-5 dark:border-slate-700">
+          <div className="border-t-[1.5px] border-[#1A0B0D]/15 pt-5 dark:border-[#3D2227]">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Columns3 className="h-4 w-4 text-[#38BDF8]" />
-                <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#0A192F] dark:text-[#F8FAFC]">
+                <Columns3
+                  className="h-4 w-4"
+                  style={{ color: 'var(--cs-accent)' }}
+                />
+                <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#1A0B0D] dark:text-[#F8FAFC]">
                   Mapeo de columnas de tu planilla
                 </h3>
               </div>
-              <span className="text-[11px] text-[#0F172A]/60 dark:text-slate-400">
+              <span className="text-[11px] text-[#2A1518]/65 dark:text-slate-400">
                 Ajustá qué columna corresponde a <strong>Ejecución</strong>,{' '}
                 <strong>Resultado</strong> y <strong>Tipo de Bloqueo</strong>.
               </span>
@@ -399,7 +578,7 @@ export function ConfigStep({
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {COLUMN_FIELDS.map((field) => (
                 <label key={field.key} className="block">
-                  <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#0F172A]/75 tabular-nums-mono dark:text-slate-300">
+                  <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#2A1518]/75 tabular-nums-mono dark:text-slate-300">
                     <span
                       className="inline-block h-2 w-2"
                       style={{ backgroundColor: field.accent }}
@@ -411,7 +590,7 @@ export function ConfigStep({
                     onChange={(e) =>
                       onColumnMappingChange({ [field.key]: e.target.value })
                     }
-                    className="w-full border-[1.5px] border-[#0A192F]/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/25 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
                   >
                     {field.allowEmpty && <option value="">(No usar)</option>}
                     {dataset.columns?.map((col) => (
@@ -428,7 +607,7 @@ export function ConfigStep({
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               <BreakdownPreviewCard
                 title="Ejecución"
-                accent="#38BDF8"
+                accent={appAccent}
                 total={stats.tacticalBreakdown.totalWithExecution}
                 items={stats.tacticalBreakdown.executions}
               />
@@ -447,8 +626,8 @@ export function ConfigStep({
             </div>
 
             {stats.teamA.recoveries + stats.teamA.turnovers > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-[#0A192F]/20 bg-[#F4F6F8] px-3.5 py-2.5 text-[11px] font-bold tabular-nums-mono dark:border-slate-700 dark:bg-[#091426]">
-                <span className="uppercase tracking-wider text-[#0A192F] dark:text-[#F8FAFC]">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-[#1A0B0D]/20 bg-[#F4F6F8] px-3.5 py-2.5 text-[11px] font-bold tabular-nums-mono dark:border-[#3D2227] dark:bg-[#14090B]">
+                <span className="uppercase tracking-wider text-[#1A0B0D] dark:text-[#F8FAFC]">
                   Posesión · Equipo propio ({metadata.teamAName})
                 </span>
                 <div className="flex flex-wrap items-center gap-3">
@@ -458,9 +637,7 @@ export function ConfigStep({
                   <span className="text-[#DC2626] dark:text-[#EF4444]">
                     PÉRD: {stats.teamA.turnovers}
                   </span>
-                  <span
-                    className="border border-[#0A192F]/25 bg-white px-2 py-0.5 text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
-                  >
+                  <span className="border border-[#1A0B0D]/25 bg-white px-2 py-0.5 text-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]">
                     BAL:{' '}
                     {stats.teamA.possessionBalance > 0
                       ? `+${stats.teamA.possessionBalance}`
@@ -475,9 +652,9 @@ export function ConfigStep({
 
         {/* Team Assignment Bar (when CSV/XML/XLSX contains team values) */}
         {dataset.uniqueTeams.length > 0 && (
-          <div className="flex flex-wrap items-end gap-3 border-[1.5px] border-[#0A192F]/20 bg-[#F4F6F8] p-4 dark:border-slate-700 dark:bg-[#091426]">
+          <div className="flex flex-wrap items-end gap-3 border-[1.5px] border-[#1A0B0D]/20 bg-[#F4F6F8] p-4 dark:border-[#3D2227] dark:bg-[#14090B]">
             <div className="min-w-[200px] flex-1">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#0F172A]/65 tabular-nums-mono dark:text-slate-400">
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#2A1518]/65 tabular-nums-mono dark:text-slate-400">
                 Valor en archivo → Equipo A
               </span>
               <select
@@ -485,7 +662,7 @@ export function ConfigStep({
                 onChange={(e) =>
                   onTeamAssignmentChange({ teamA: e.target.value })
                 }
-                className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
               >
                 {dataset.uniqueTeams.map((t) => (
                   <option key={t} value={t}>
@@ -498,15 +675,15 @@ export function ConfigStep({
             <button
               type="button"
               onClick={onSwapTeams}
-              title="Intercambiar equipos"
-              className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8] dark:hover:bg-[#38BDF8] dark:hover:text-[#0A192F]"
+              title="Intercambiar equipos y colores"
+              className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white dark:border-[#55343A] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)] dark:hover:bg-[var(--cs-accent)] dark:hover:text-[var(--cs-accent-text)]"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
               Invertir
             </button>
 
             <div className="min-w-[200px] flex-1">
-              <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#0F172A]/65 tabular-nums-mono dark:text-slate-400">
+              <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-[#2A1518]/65 tabular-nums-mono dark:text-slate-400">
                 Valor en archivo → Equipo B
               </span>
               <select
@@ -514,7 +691,7 @@ export function ConfigStep({
                 onChange={(e) =>
                   onTeamAssignmentChange({ teamB: e.target.value })
                 }
-                className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
               >
                 <option value="">(Sin asignar)</option>
                 {dataset.uniqueTeams.map((t) => (
@@ -528,22 +705,25 @@ export function ConfigStep({
         )}
 
         {/* Metric Mapping Grid */}
-        <div className="border-t-[1.5px] border-[#0A192F]/15 pt-5 dark:border-slate-700">
+        <div className="border-t-[1.5px] border-[#1A0B0D]/15 pt-5 dark:border-[#3D2227]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Tag className="h-4 w-4 text-[#0A192F] dark:text-[#38BDF8]" />
-              <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#0A192F] dark:text-[#F8FAFC]">
+              <Tag
+                className="h-4 w-4 text-[#1A0B0D] dark:text-slate-200"
+                style={{ color: 'var(--cs-accent)' }}
+              />
+              <h3 className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#1A0B0D] dark:text-[#F8FAFC]">
                 Mapeo de etiquetas del archivo
               </h3>
             </div>
 
             {/* Quarter Chart Series Selector */}
             <div className="flex items-center gap-2">
-              <BarChart3 className="h-3.5 w-3.5 text-[#0F172A]/60 dark:text-slate-400" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+              <BarChart3 className="h-3.5 w-3.5 text-[#2A1518]/60 dark:text-slate-400" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
                 Placa 3:
               </span>
-              <div className="inline-flex border-[1.5px] border-[#0A192F] bg-white dark:border-slate-500 dark:bg-[#091426]">
+              <div className="inline-flex border-[1.5px] border-[#1A0B0D] bg-white dark:border-[#55343A] dark:bg-[#14090B]">
                 <button
                   type="button"
                   onClick={() =>
@@ -551,8 +731,8 @@ export function ConfigStep({
                   }
                   className={`cursor-pointer px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono ${
                     metadata.quartersMetric === 'entries'
-                      ? 'bg-[#0A192F] text-white dark:bg-[#38BDF8] dark:text-[#0A192F]'
-                      : 'text-[#0A192F] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#0F1E36]'
+                      ? 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                      : 'text-[#1A0B0D] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#241216]'
                   }`}
                 >
                   Ingresos al Área
@@ -562,10 +742,10 @@ export function ConfigStep({
                   onClick={() =>
                     onMetadataChange({ quartersMetric: 'actions' })
                   }
-                  className={`cursor-pointer border-l border-[#0A192F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-slate-500 ${
+                  className={`cursor-pointer border-l border-[#1A0B0D] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-[#55343A] ${
                     metadata.quartersMetric === 'actions'
-                      ? 'bg-[#0A192F] text-white dark:bg-[#38BDF8] dark:text-[#0A192F]'
-                      : 'text-[#0A192F] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#0F1E36]'
+                      ? 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                      : 'text-[#1A0B0D] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#241216]'
                   }`}
                 >
                   Acciones Totales
@@ -575,10 +755,10 @@ export function ConfigStep({
                   onClick={() =>
                     onMetadataChange({ quartersMetric: 'possession' })
                   }
-                  className={`cursor-pointer border-l border-[#0A192F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-slate-500 ${
+                  className={`cursor-pointer border-l border-[#1A0B0D] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-[#55343A] ${
                     metadata.quartersMetric === 'possession'
-                      ? 'bg-[#0A192F] text-white dark:bg-[#22C55E] dark:text-[#0A192F]'
-                      : 'text-[#0A192F] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#0F1E36]'
+                      ? 'bg-[#22C55E] text-[#1A0B0D]'
+                      : 'text-[#1A0B0D] hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#241216]'
                   }`}
                 >
                   Recup. vs Pérd.
@@ -595,18 +775,18 @@ export function ConfigStep({
               return (
                 <div
                   key={metric.key}
-                  className="grid gap-3 border-[1.5px] border-[#0A192F]/20 bg-white p-3.5 dark:border-slate-700 dark:bg-[#0F1E36] lg:grid-cols-[230px_1fr_92px] lg:items-center"
+                  className="grid gap-3 border-[1.5px] border-[#1A0B0D]/20 bg-white p-3.5 dark:border-[#3D2227] dark:bg-[#241216] lg:grid-cols-[230px_1fr_92px] lg:items-center"
                 >
                   <div className="flex items-start gap-2.5">
                     <span
-                      className="mt-1 inline-block h-3 w-3 shrink-0 border border-[#0A192F] dark:border-slate-300"
+                      className="mt-1 inline-block h-3 w-3 shrink-0 border border-[#1A0B0D] dark:border-slate-300"
                       style={{ backgroundColor: metric.accent }}
                     />
                     <div>
-                      <div className="text-xs font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+                      <div className="text-xs font-extrabold uppercase tracking-wide text-[#1A0B0D] dark:text-[#F8FAFC]">
                         {metric.label}
                       </div>
-                      <div className="text-[11px] leading-snug text-[#0F172A]/60 dark:text-slate-400">
+                      <div className="text-[11px] leading-snug text-[#2A1518]/60 dark:text-slate-400">
                         {metric.description}
                       </div>
                     </div>
@@ -622,8 +802,8 @@ export function ConfigStep({
                           onClick={() => onToggleTag(metric.key, category)}
                           className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition tabular-nums-mono ${
                             isActive
-                              ? 'border-[#0A192F] bg-[#0A192F] text-white dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F]'
-                              : 'border-[#0A192F]/25 bg-[#F4F6F8] text-[#0F172A]/75 hover:border-[#0A192F] hover:text-[#0A192F] dark:border-slate-600 dark:bg-[#091426] dark:text-slate-300 dark:hover:border-[#38BDF8] dark:hover:text-white'
+                              ? 'border-[#1A0B0D] bg-[var(--cs-accent)] text-[var(--cs-accent-text)] dark:border-white/50'
+                              : 'border-[#1A0B0D]/25 bg-[#F4F6F8] text-[#2A1518]/75 hover:border-[#1A0B0D] hover:text-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-slate-300 dark:hover:border-[var(--cs-accent)] dark:hover:text-white'
                           }`}
                         >
                           {isActive ? '✓ ' : '+ '}
@@ -633,11 +813,11 @@ export function ConfigStep({
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-[#0A192F]/10 pt-2 dark:border-slate-700 lg:justify-end lg:border-t-0 lg:pt-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/50 dark:text-slate-400 lg:hidden">
+                  <div className="flex items-center justify-between border-t border-[#1A0B0D]/10 pt-2 dark:border-[#3D2227] lg:justify-end lg:border-t-0 lg:pt-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/50 dark:text-slate-400 lg:hidden">
                       Coincidencias
                     </span>
-                    <span className="border border-[#0A192F]/20 bg-[#F4F6F8] px-2 py-1 text-xs font-bold text-[#0A192F] tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]">
+                    <span className="border border-[#1A0B0D]/20 bg-[#F4F6F8] px-2 py-1 text-xs font-bold text-[#1A0B0D] tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]">
                       {count} ev.
                     </span>
                   </div>

@@ -7,6 +7,7 @@ interface PdfPageProps {
   stats: MatchStats;
   theme: ThemeMode;
   totalPages?: 2 | 3;
+  appAccent?: string;
 }
 
 const QUARTER_LABELS = ['Q1', 'Q2', 'Q3', 'Q4'] as const;
@@ -17,18 +18,32 @@ function PdfPageShell({
   pageTag,
   metadata,
   theme,
+  appAccent,
   children,
 }: {
   pageTag: string;
   metadata: MatchMetadata;
   theme: ThemeMode;
+  appAccent?: string;
   children: ReactNode;
 }) {
-  const palette = getSlidePalette(theme);
+  const palette = getSlidePalette(theme, {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  });
   const headerMeta = [metadata.tournament.trim(), metadata.matchDate.trim()]
     .filter(Boolean)
     .join(' · ')
     .toUpperCase();
+
+  const inlineGridStyle =
+    theme === 'dark'
+      ? {
+          backgroundImage: `linear-gradient(to right, ${palette.accentGridLine} 1px, transparent 1px), linear-gradient(to bottom, ${palette.accentGridLine} 1px, transparent 1px), linear-gradient(to right, rgba(248, 250, 252, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(248, 250, 252, 0.04) 1px, transparent 1px)`,
+          backgroundSize: '100px 100px, 100px 100px, 20px 20px, 20px 20px',
+        }
+      : undefined;
 
   return (
     <div
@@ -37,6 +52,7 @@ function PdfPageShell({
         fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
         backgroundColor: palette.exportBg,
         color: palette.textPrimary,
+        ...inlineGridStyle,
       }}
     >
       <div
@@ -50,8 +66,11 @@ function PdfPageShell({
         >
           <div className="flex min-w-0 items-center gap-[10px]">
             <span
-              className="inline-block h-[9px] w-[9px] shrink-0 bg-[#38BDF8]"
-              style={{ boxShadow: `0 0 0 1.5px ${palette.borderStrong}` }}
+              className="inline-block h-[9px] w-[9px] shrink-0"
+              style={{
+                backgroundColor: palette.accent,
+                boxShadow: `0 0 0 1.5px ${palette.borderStrong}`,
+              }}
             />
             <span
               className="truncate text-[11px] font-bold tracking-[0.14em] tabular-nums-mono"
@@ -176,16 +195,30 @@ function PdfKpiRow({
         style={{ backgroundColor: palette.trackBg }}
       >
         <div
-          className="h-full bg-[#38BDF8]"
-          style={{ width: `${total > 0 ? pctA : 50}%` }}
+          className="h-full"
+          style={{
+            width: `${total > 0 ? pctA : 50}%`,
+            backgroundColor: palette.teamA,
+            boxShadow:
+              palette.teamAIsLight || palette.teamAIsVeryDark
+                ? `inset 0 0 0 1px ${palette.teamABorder}`
+                : undefined,
+          }}
         />
         <div
           className="h-full w-[2px] shrink-0"
           style={{ backgroundColor: palette.dividerBg }}
         />
         <div
-          className="h-full bg-[#EF4444]"
-          style={{ width: `${total > 0 ? pctB : 50}%` }}
+          className="h-full"
+          style={{
+            width: `${total > 0 ? pctB : 50}%`,
+            backgroundColor: palette.teamB,
+            boxShadow:
+              palette.teamBIsLight || palette.teamBIsVeryDark
+                ? `inset 0 0 0 1px ${palette.teamBBorder}`
+                : undefined,
+          }}
         />
       </div>
     </div>
@@ -197,8 +230,13 @@ export function PdfReportPage1({
   stats,
   theme,
   totalPages = 2,
+  appAccent,
 }: PdfPageProps) {
-  const palette = getSlidePalette(theme);
+  const palette = getSlidePalette(theme, {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  });
   const { teamA, teamB, totalEvents, peakQuarter } = stats;
   const displayScoreA = metadata.manualScoreOverride
     ? metadata.scoreA
@@ -233,10 +271,14 @@ export function PdfReportPage1({
       pageTag={`REPORTE TÁCTICO · PÁG 1/${totalPages}`}
       metadata={metadata}
       theme={theme}
+      appAccent={appAccent}
     >
       {/* Title */}
       <div className="mb-[10px] shrink-0">
-        <div className="text-[10px] font-bold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
+        <div
+          className="text-[10px] font-bold tracking-[0.2em] tabular-nums-mono"
+          style={{ color: palette.accentReadable }}
+        >
           ANÁLISIS POST-PARTIDO // RESUMEN EJECUTIVO
         </div>
         <h1
@@ -257,7 +299,16 @@ export function PdfReportPage1({
       >
         <div className="grid grid-cols-[1fr_96px_1fr] items-stretch">
           <div className="relative flex min-w-0 flex-col items-center justify-between px-[14px] py-[12px]">
-            <div className="absolute left-0 right-0 top-0 h-[5px] bg-[#38BDF8]" />
+            <div
+              className="absolute left-0 right-0 top-0 h-[5px]"
+              style={{
+                backgroundColor: palette.teamA,
+                borderBottom:
+                  palette.teamAIsLight || palette.teamAIsVeryDark
+                    ? `1px solid ${palette.teamABorder}`
+                    : 'none',
+              }}
+            />
             <span
               className="text-[9px] font-bold tracking-[0.16em] tabular-nums-mono"
               style={{ color: palette.textSecondary }}
@@ -313,7 +364,16 @@ export function PdfReportPage1({
           </div>
 
           <div className="relative flex min-w-0 flex-col items-center justify-between px-[14px] py-[12px]">
-            <div className="absolute left-0 right-0 top-0 h-[5px] bg-[#EF4444]" />
+            <div
+              className="absolute left-0 right-0 top-0 h-[5px]"
+              style={{
+                backgroundColor: palette.teamB,
+                borderBottom:
+                  palette.teamBIsLight || palette.teamBIsVeryDark
+                    ? `1px solid ${palette.teamBBorder}`
+                    : 'none',
+              }}
+            />
             <span
               className="text-[9px] font-bold tracking-[0.16em] tabular-nums-mono"
               style={{ color: palette.textSecondary }}
@@ -409,7 +469,13 @@ export function PdfReportPage1({
               }}
             >
               <td className="py-[6px] pl-[16px] text-left font-sans text-[12.5px] font-bold uppercase">
-                <span className="mr-[7px] inline-block h-[10px] w-[3px] bg-[#38BDF8] align-middle" />
+                <span
+                  className="mr-[7px] inline-block h-[10px] w-[4px] border align-middle"
+                  style={{
+                    backgroundColor: palette.teamA,
+                    borderColor: palette.teamABorder,
+                  }}
+                />
                 {metadata.teamAName}
               </td>
               {teamA.goalsByQuarter.map((g, i) => (
@@ -432,7 +498,13 @@ export function PdfReportPage1({
               style={{ color: palette.textPrimary }}
             >
               <td className="py-[6px] pl-[16px] text-left font-sans text-[12.5px] font-bold uppercase">
-                <span className="mr-[7px] inline-block h-[10px] w-[3px] bg-[#EF4444] align-middle" />
+                <span
+                  className="mr-[7px] inline-block h-[10px] w-[4px] border align-middle"
+                  style={{
+                    backgroundColor: palette.teamB,
+                    borderColor: palette.teamBBorder,
+                  }}
+                />
                 {metadata.teamBName}
               </td>
               {teamB.goalsByQuarter.map((g, i) => (
@@ -477,10 +549,24 @@ export function PdfReportPage1({
             style={{ color: palette.textPrimary }}
           >
             <span className="flex items-center gap-[5px]">
-              <span className="h-[8px] w-[8px] bg-[#38BDF8]" />A
+              <span
+                className="h-[8px] w-[8px] border"
+                style={{
+                  backgroundColor: palette.teamA,
+                  borderColor: palette.teamABorder,
+                }}
+              />
+              A
             </span>
             <span className="flex items-center gap-[5px]">
-              <span className="h-[8px] w-[8px] bg-[#EF4444]" />B
+              <span
+                className="h-[8px] w-[8px] border"
+                style={{
+                  backgroundColor: palette.teamB,
+                  borderColor: palette.teamBBorder,
+                }}
+              />
+              B
             </span>
           </div>
         </div>
@@ -506,7 +592,7 @@ export function PdfReportPage1({
           valueB={teamB.shotPerEntryRate}
           displayA={`${teamA.shotPerEntryRate}%`}
           displayB={`${teamB.shotPerEntryRate}%`}
-          badge={{ label: 'EFICACIA', color: '#22C55E', textColor: '#0A192F' }}
+          badge={{ label: 'EFICACIA', color: '#22C55E', textColor: '#1A0B0D' }}
           palette={palette}
         />
         <PdfKpiRow
@@ -523,7 +609,7 @@ export function PdfReportPage1({
           valueB={teamB.penaltyCornerEffectiveness}
           displayA={`${teamA.penaltyCornerEffectiveness}%`}
           displayB={`${teamB.penaltyCornerEffectiveness}%`}
-          badge={{ label: 'CONVERSIÓN', color: '#22C55E', textColor: '#0A192F' }}
+          badge={{ label: 'CONVERSIÓN', color: '#22C55E', textColor: '#1A0B0D' }}
           palette={palette}
         />
         <PdfKpiRow
@@ -708,7 +794,7 @@ function PdfPcBlocks({
             style={{
               backgroundColor: hit ? '#22C55E' : palette.pcMissedBg,
               borderColor: hit ? palette.borderStrong : palette.pcMissedBorder,
-              color: hit ? '#0A192F' : palette.pcMissedText,
+              color: hit ? '#1A0B0D' : palette.pcMissedText,
             }}
           >
             {hit ? 'G' : idx + 1}
@@ -732,8 +818,13 @@ export function PdfReportPage2({
   stats,
   theme,
   totalPages = 2,
+  appAccent,
 }: PdfPageProps) {
-  const palette = getSlidePalette(theme);
+  const palette = getSlidePalette(theme, {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  });
   const { teamA, teamB, peakQuarter } = stats;
 
   const isEntries = metadata.quartersMetric === 'entries';
@@ -765,6 +856,7 @@ export function PdfReportPage2({
       pageTag={`DESGLOSE TÁCTICO · PÁG 2/${totalPages}`}
       metadata={metadata}
       theme={theme}
+      appAccent={appAccent}
     >
       {/* Title */}
       <div className="mb-[10px] shrink-0">
@@ -789,8 +881,11 @@ export function PdfReportPage2({
       >
         <div className="grid grid-cols-[1fr_196px_1fr] items-center gap-[12px]">
           <div
-            className="min-w-0 border-l-4 border-[#38BDF8] p-[10px]"
-            style={{ backgroundColor: palette.subCardBg }}
+            className="min-w-0 border-l-4 p-[10px]"
+            style={{
+              backgroundColor: palette.subCardBg,
+              borderLeftColor: palette.teamABorder,
+            }}
           >
             <div
               className="truncate text-[12.5px] font-extrabold uppercase"
@@ -869,22 +964,22 @@ export function PdfReportPage2({
               />
               <path
                 d="M 74 16 A 81 81 0 0 0 236 16 Z"
-                fill="#38BDF8"
+                fill={palette.teamAReadable}
                 fillOpacity={theme === 'dark' ? '0.2' : '0.12'}
                 stroke={palette.pitchLine}
                 strokeWidth="2.5"
               />
               <path
                 d="M 155 16 L 155 97 A 81 81 0 0 0 236 16 Z"
-                fill="#EF4444"
+                fill={palette.teamBReadable}
                 fillOpacity={theme === 'dark' ? '0.22' : '0.12'}
               />
               <rect x="130" y="6" width="50" height="10" fill={palette.pitchLine} />
               <circle cx="155" cy="54" r="4.5" fill={palette.pitchLine} />
-              <path d="M 40 160 L 106 84" stroke="#38BDF8" strokeWidth="4" />
-              <polygon points="110,79 97,83 106,92" fill="#38BDF8" />
-              <path d="M 270 160 L 204 84" stroke="#EF4444" strokeWidth="4" />
-              <polygon points="200,79 213,83 204,92" fill="#EF4444" />
+              <path d="M 40 160 L 106 84" stroke={palette.teamABorder} strokeWidth="4" />
+              <polygon points="110,79 97,83 106,92" fill={palette.teamABorder} />
+              <path d="M 270 160 L 204 84" stroke={palette.teamBBorder} strokeWidth="4" />
+              <polygon points="200,79 213,83 204,92" fill={palette.teamBBorder} />
               <text
                 x="155"
                 y="194"
@@ -901,8 +996,11 @@ export function PdfReportPage2({
           </div>
 
           <div
-            className="min-w-0 border-r-4 border-[#EF4444] p-[10px] text-right"
-            style={{ backgroundColor: palette.subCardBg }}
+            className="min-w-0 border-r-4 p-[10px] text-right"
+            style={{
+              backgroundColor: palette.subCardBg,
+              borderRightColor: palette.teamBBorder,
+            }}
           >
             <div
               className="truncate text-[12.5px] font-extrabold uppercase"
@@ -959,17 +1057,21 @@ export function PdfReportPage2({
         {[
           {
             name: metadata.teamAName,
-            color: '#38BDF8',
+            color: palette.teamA,
+            readable: palette.teamAReadable,
+            border: palette.teamABorder,
             data: teamA,
           },
           {
             name: metadata.teamBName,
-            color: '#EF4444',
+            color: palette.teamB,
+            readable: palette.teamBReadable,
+            border: palette.teamBBorder,
             data: teamB,
           },
-        ].map((team) => (
+        ].map((team, tIdx) => (
           <div
-            key={team.name + team.color}
+            key={`${team.name}-${tIdx}`}
             className="border-[1.5px] p-[12px]"
             style={{
               borderColor: palette.borderStrong,
@@ -983,7 +1085,7 @@ export function PdfReportPage2({
               <div className="min-w-0 pr-[8px]">
                 <div
                   className="text-[8.5px] font-bold tracking-[0.14em] tabular-nums-mono"
-                  style={{ color: team.color }}
+                  style={{ color: team.readable }}
                 >
                   CÓRNER CORTO
                 </div>
@@ -998,7 +1100,7 @@ export function PdfReportPage2({
                 className="h-[10px] w-[10px] shrink-0"
                 style={{
                   backgroundColor: team.color,
-                  boxShadow: `0 0 0 1.5px ${palette.borderStrong}`,
+                  boxShadow: `0 0 0 1.5px ${team.border}`,
                 }}
               />
             </div>
@@ -1069,7 +1171,7 @@ export function PdfReportPage2({
           >
             RITMO POR CUARTOS · {metricLabel}
           </span>
-          <span className="bg-[#22C55E] px-[8px] py-[2px] text-[9px] font-bold tracking-[0.12em] text-[#0A192F] tabular-nums-mono">
+          <span className="bg-[#22C55E] px-[8px] py-[2px] text-[9px] font-bold tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono">
             ▲ PICO: Q{peakQuarter}
           </span>
         </div>
@@ -1135,7 +1237,7 @@ export function PdfReportPage2({
                   y={yPos(valA)}
                   width={barW}
                   height={hA}
-                  fill="#38BDF8"
+                  fill={palette.teamA}
                   stroke={palette.barStroke}
                   strokeWidth="1"
                 />
@@ -1156,7 +1258,7 @@ export function PdfReportPage2({
                   y={yPos(valB)}
                   width={barW}
                   height={hB}
-                  fill="#EF4444"
+                  fill={palette.teamB}
                   stroke={palette.barStroke}
                   strokeWidth="1"
                 />
@@ -1464,7 +1566,7 @@ function TacticalBarSection({
                     ({item.pct}%)
                   </span>
                   {item.goals > 0 && (
-                    <span className="bg-[#22C55E] px-[4px] py-[1px] text-[8px] font-extrabold text-[#0A192F]">
+                    <span className="bg-[#22C55E] px-[4px] py-[1px] text-[8px] font-extrabold text-[#1A0B0D]">
                       {item.goals}G
                     </span>
                   )}
@@ -1478,8 +1580,17 @@ function TacticalBarSection({
   );
 }
 
-export function PdfReportPage3({ metadata, stats, theme }: PdfPageProps) {
-  const palette = getSlidePalette(theme);
+export function PdfReportPage3({
+  metadata,
+  stats,
+  theme,
+  appAccent,
+}: PdfPageProps) {
+  const palette = getSlidePalette(theme, {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  });
   const tb = stats.tacticalBreakdown;
   const own = stats.teamA;
   const hasPossession = own.recoveries > 0 || own.turnovers > 0;
@@ -1488,7 +1599,7 @@ export function PdfReportPage3({ metadata, stats, theme }: PdfPageProps) {
     const lower = label.toLowerCase();
     if (lower.includes('gol') || lower.includes('convertid')) return '#22C55E';
     if (lower.includes('bloque') || lower.includes('desviad')) return '#EF4444';
-    return '#38BDF8';
+    return palette.accentReadable;
   };
 
   const topExec = tb.executions[0]?.label ?? '—';
@@ -1512,10 +1623,14 @@ export function PdfReportPage3({ metadata, stats, theme }: PdfPageProps) {
       }
       metadata={metadata}
       theme={theme}
+      appAccent={appAccent}
     >
       {/* Title */}
       <div className="mb-[10px] shrink-0">
-        <div className="text-[10px] font-bold tracking-[0.2em] text-[#38BDF8] tabular-nums-mono">
+        <div
+          className="text-[10px] font-bold tracking-[0.2em] tabular-nums-mono"
+          style={{ color: palette.accentReadable }}
+        >
           ANÁLISIS DE PLANILLA // DETALLE TÁCTICO
         </div>
         <h1
@@ -1552,7 +1667,7 @@ export function PdfReportPage3({ metadata, stats, theme }: PdfPageProps) {
               style={{
                 backgroundColor:
                   own.possessionBalance >= 0 ? '#22C55E' : '#EF4444',
-                color: own.possessionBalance >= 0 ? '#0A192F' : '#FFFFFF',
+                color: own.possessionBalance >= 0 ? '#1A0B0D' : '#FFFFFF',
               }}
             >
               BAL. {balLabel} ({own.recoveryRate}%)
@@ -1690,7 +1805,7 @@ export function PdfReportPage3({ metadata, stats, theme }: PdfPageProps) {
         <TacticalBarSection
           title="Ejecución"
           subtitle="CÓMO SE EJECUTÓ LA ACCIÓN"
-          accent="#38BDF8"
+          accent={palette.accentReadable}
           total={tb.totalWithExecution}
           items={tb.executions}
           palette={palette}

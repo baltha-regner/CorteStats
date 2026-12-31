@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Layers3, Moon, Sun, X } from 'lucide-react';
+import { Check, Layers3, Moon, Palette, Sun, X } from 'lucide-react';
+import { ClubColorsPanel } from './components/ClubColorsPanel';
 import { ConfigStep } from './components/ConfigStep';
 import { MatchArchiveBar } from './components/MatchArchiveBar';
 import { PreviewExportStep } from './components/PreviewExportStep';
@@ -48,6 +49,14 @@ import {
   parseXmlContent,
   reparseTabularDataset,
 } from './utils/parser';
+import {
+  applyAppColorCssVars,
+  loadDefaultClubColors,
+  resetDefaultClubColors,
+  saveDefaultClubColors,
+  type ClubColorConfig,
+  type ClubColorPreset,
+} from './utils/themePalette';
 
 const DEFAULT_METADATA: MatchMetadata = {
   teamAName: 'Lomas Athletic',
@@ -84,6 +93,13 @@ function getInitialTheme(): ThemeMode {
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('whatsapp');
+  const [defaultColors, setDefaultColors] = useState<ClubColorConfig>(() =>
+    loadDefaultClubColors()
+  );
+  const [appAccent, setAppAccent] = useState<string>(
+    () => loadDefaultClubColors().appAccent
+  );
+  const [colorsOpen, setColorsOpen] = useState(false);
   const [dataset, setDataset] = useState<ParsedDataset | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<TagMapping>(EMPTY_MAPPING);
@@ -91,7 +107,14 @@ export function App() {
     teamA: 'Lomas Athletic',
     teamB: 'GEBA',
   });
-  const [metadata, setMetadata] = useState<MatchMetadata>(DEFAULT_METADATA);
+  const [metadata, setMetadata] = useState<MatchMetadata>(() => {
+    const initial = loadDefaultClubColors();
+    return {
+      ...DEFAULT_METADATA,
+      teamAColor: initial.teamAColor,
+      teamBColor: initial.teamBColor,
+    };
+  });
   const [savedMatches, setSavedMatches] = useState<SavedMatchRecord[]>(() =>
     loadSavedMatches()
   );
@@ -152,6 +175,50 @@ export function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    applyAppColorCssVars({
+      appAccent,
+      teamAColor: metadata.teamAColor ?? defaultColors.teamAColor,
+      teamBColor: metadata.teamBColor ?? defaultColors.teamBColor,
+    });
+  }, [appAccent, metadata.teamAColor, metadata.teamBColor, defaultColors]);
+
+  const effectiveTeamAColor = metadata.teamAColor ?? defaultColors.teamAColor;
+  const effectiveTeamBColor = metadata.teamBColor ?? defaultColors.teamBColor;
+
+  const handleApplyColorPreset = (preset: ClubColorPreset) => {
+    setAppAccent(preset.colors.appAccent);
+    setMetadata((prev) => ({
+      ...prev,
+      teamAColor: preset.colors.teamAColor,
+      teamBColor: preset.colors.teamBColor,
+    }));
+  };
+
+  const handleSaveColorsAsDefault = () => {
+    const saved = saveDefaultClubColors({
+      appAccent,
+      teamAColor: effectiveTeamAColor,
+      teamBColor: effectiveTeamBColor,
+    });
+    setDefaultColors(saved);
+    showArchiveNotice(
+      `Colores guardados como predeterminados (${saved.appAccent} / ${saved.teamAColor} / ${saved.teamBColor}).`
+    );
+  };
+
+  const handleResetColorsToCat = () => {
+    const restored = resetDefaultClubColors();
+    setDefaultColors(restored);
+    setAppAccent(restored.appAccent);
+    setMetadata((prev) => ({
+      ...prev,
+      teamAColor: restored.teamAColor,
+      teamBColor: restored.teamBColor,
+    }));
+    showArchiveNotice('Colores restaurados a CAT · Rojo y Blanco.');
+  };
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
@@ -174,6 +241,8 @@ export function App() {
       ...prev,
       teamAName: metaOverrides?.teamAName ?? detectedTeams.teamA,
       teamBName: metaOverrides?.teamBName ?? detectedTeams.teamB,
+      teamAColor: metaOverrides?.teamAColor ?? defaultColors.teamAColor,
+      teamBColor: metaOverrides?.teamBColor ?? defaultColors.teamBColor,
       tournament: metaOverrides?.tournament ?? prev.tournament,
       matchDate: metaOverrides?.matchDate ?? prev.matchDate,
       manualScoreOverride: false,
@@ -376,7 +445,11 @@ export function App() {
     setParseError(null);
     setMapping(record.mapping);
     setTeamAssignment(record.teamAssignment);
-    setMetadata(record.metadata);
+    setMetadata({
+      ...record.metadata,
+      teamAColor: record.metadata.teamAColor ?? defaultColors.teamAColor,
+      teamBColor: record.metadata.teamBColor ?? defaultColors.teamBColor,
+    });
     setActiveMatchId(record.id);
     setActiveVideoCatMatchId(record.videoCatMatchId ?? null);
     showArchiveNotice(
@@ -402,7 +475,11 @@ export function App() {
     setParseError(null);
     setMapping(restored.mapping);
     setTeamAssignment(restored.teamAssignment);
-    setMetadata(restored.metadata);
+    setMetadata({
+      ...restored.metadata,
+      teamAColor: restored.metadata.teamAColor ?? defaultColors.teamAColor,
+      teamBColor: restored.metadata.teamBColor ?? defaultColors.teamBColor,
+    });
     setActiveMatchId(restored.localRecordId);
     setActiveVideoCatMatchId(match.id);
     showArchiveNotice(
@@ -481,6 +558,8 @@ export function App() {
       ...prev,
       teamAName: prev.teamBName,
       teamBName: prev.teamAName,
+      teamAColor: prev.teamBColor ?? defaultColors.teamBColor,
+      teamBColor: prev.teamAColor ?? defaultColors.teamAColor,
       scoreA: prev.scoreB,
       scoreB: prev.scoreA,
       manualGoalsByQuarter: prev.manualGoalsByQuarter
@@ -542,13 +621,16 @@ export function App() {
   ];
 
   return (
-    <div className="blueprint-grid-subtle min-h-screen bg-[#F8FAFC] text-[#0A192F] transition-colors dark:bg-[#06101F] dark:text-[#F8FAFC]">
+    <div className="blueprint-grid-subtle min-h-screen bg-[#F8FAFC] text-[#1A0B0D] transition-colors dark:bg-[#120709] dark:text-[#F8FAFC]">
       {/* Sticky Blueprint Header */}
-      <header className="sticky top-0 z-30 border-b-2 border-[#0A192F] bg-[#F8FAFC]/95 backdrop-blur dark:border-[#38BDF8]/40 dark:bg-[#0A192F]/95">
+      <header className="sticky top-0 z-30 border-b-2 border-[#1A0B0D] bg-[#FFFFFF]/95 backdrop-blur dark:border-[var(--cs-accent-border)] dark:bg-[#1B0C0F]/95">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
           {/* Brand Logo */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center border-2 border-[#0A192F] bg-[#0A192F] text-[#38BDF8] dark:border-[#38BDF8]/60 dark:bg-[#0F1E36]">
+            <div
+              className="flex h-10 w-10 items-center justify-center border-2 border-[#1A0B0D] dark:border-white/40"
+              style={{ backgroundColor: 'var(--cs-accent)' }}
+            >
               <svg
                 width="22"
                 height="22"
@@ -561,12 +643,12 @@ export function App() {
                   y="2.5"
                   width="19"
                   height="19"
-                  stroke="#F8FAFC"
+                  stroke="var(--cs-accent-text)"
                   strokeWidth="1.6"
                 />
                 <path
                   d="M2.5 17C8.5 17 12.5 13 12.5 7.5V2.5"
-                  stroke="#38BDF8"
+                  stroke="var(--cs-accent-text)"
                   strokeWidth="2"
                 />
                 <circle cx="8" cy="12" r="2" fill="#22C55E" />
@@ -575,21 +657,21 @@ export function App() {
                   y1="15.5"
                   x2="21.5"
                   y2="15.5"
-                  stroke="#EF4444"
+                  stroke="var(--cs-accent-text)"
                   strokeWidth="2"
                 />
               </svg>
             </div>
             <div>
               <div className="flex items-baseline gap-2">
-                <h1 className="text-lg font-extrabold tracking-tight text-[#0A192F] dark:text-[#F8FAFC]">
+                <h1 className="text-lg font-extrabold tracking-tight text-[#1A0B0D] dark:text-[#F8FAFC]">
                   CorteStats
                 </h1>
-                <span className="border border-[#0A192F]/30 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#0F172A]/75 tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200">
+                <span className="border border-[#1A0B0D]/30 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#1A0B0D]/80 tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#261317] dark:text-slate-200">
                   {FORMAT_SPECS[exportFormat].ratioLabel}
                 </span>
               </div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300/75">
                 PLACAS TÁCTICAS · HOCKEY SOBRE CÉSPED
               </p>
             </div>
@@ -606,17 +688,17 @@ export function App() {
                     onClick={() => scrollToStep(step.id)}
                     className={`inline-flex cursor-pointer items-center gap-2 border-[1.5px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-45 ${
                       step.done
-                        ? 'border-[#0A192F] bg-white text-[#0A192F] hover:bg-[#38BDF8]/20 dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8] dark:hover:bg-[#38BDF8]/15'
+                        ? 'border-[#1A0B0D] bg-white text-[#1A0B0D] hover:bg-[var(--cs-accent-soft)] dark:border-[#55343A] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)] dark:hover:bg-[var(--cs-accent-soft)]'
                         : idx === 0
-                          ? 'border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]'
-                          : 'border-[#0A192F]/25 bg-white text-[#0F172A]/60 dark:border-slate-700 dark:bg-[#0F1E36]/60 dark:text-slate-400'
+                          ? 'border-[#1A0B0D] bg-[var(--cs-accent)] text-[var(--cs-accent-text)] dark:border-white/50'
+                          : 'border-[#1A0B0D]/25 bg-white text-[#2A1518]/60 dark:border-[#3D2227] dark:bg-[#241216]/60 dark:text-slate-400'
                     }`}
                   >
                     <span
                       className={`inline-flex h-4 w-4 items-center justify-center text-[10px] tabular-nums-mono ${
                         step.done
-                          ? 'bg-[#22C55E] text-[#0A192F]'
-                          : 'bg-[#0A192F] text-white dark:bg-[#38BDF8] dark:text-[#0A192F]'
+                          ? 'bg-[#22C55E] text-[#1A0B0D]'
+                          : 'bg-[#1A0B0D] text-white dark:bg-white/20 dark:text-white'
                       }`}
                     >
                       {step.done ? (
@@ -628,17 +710,42 @@ export function App() {
                     <span className="hidden sm:inline">{step.label}</span>
                   </button>
                   {idx < steps.length - 1 && (
-                    <span className="hidden h-[1.5px] w-4 bg-[#0A192F]/25 dark:bg-slate-600 md:inline-block" />
+                    <span className="hidden h-[1.5px] w-4 bg-[#1A0B0D]/25 dark:bg-[#4B2B31] md:inline-block" />
                   )}
                 </div>
               ))}
             </nav>
 
+            {/* Quick Club Colors Button */}
+            <button
+              type="button"
+              onClick={() => setColorsOpen((v) => !v)}
+              aria-expanded={colorsOpen}
+              className={`inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition tabular-nums-mono ${
+                colorsOpen
+                  ? 'border-[var(--cs-accent)] bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                  : 'border-[#1A0B0D] bg-white text-[#1A0B0D] hover:bg-[var(--cs-accent-soft)] dark:border-[var(--cs-accent-border)] dark:bg-[#241216] dark:text-[#F8FAFC]'
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Colores</span>
+              <span className="flex overflow-hidden border border-[#1A0B0D]/50 dark:border-white/50">
+                <span
+                  className="h-3 w-2"
+                  style={{ backgroundColor: effectiveTeamAColor }}
+                />
+                <span
+                  className="h-3 w-2 border-l border-[#1A0B0D]/30"
+                  style={{ backgroundColor: effectiveTeamBColor }}
+                />
+              </span>
+            </button>
+
             {/* Light / Dark Segmented Toggle */}
             <div
               role="group"
               aria-label="Selector de tema"
-              className="inline-flex border-[1.5px] border-[#0A192F] bg-white dark:border-[#38BDF8]/55 dark:bg-[#091426]"
+              className="inline-flex border-[1.5px] border-[#1A0B0D] bg-white dark:border-[var(--cs-accent-border)] dark:bg-[#14090B]"
             >
               <button
                 type="button"
@@ -646,8 +753,8 @@ export function App() {
                 aria-pressed={theme === 'light'}
                 className={`inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition tabular-nums-mono ${
                   theme === 'light'
-                    ? 'bg-[#0A192F] text-white'
-                    : 'text-[#0A192F]/70 hover:bg-[#F4F6F8] dark:text-slate-400 dark:hover:bg-[#0F1E36] dark:hover:text-white'
+                    ? 'bg-[#1A0B0D] text-white'
+                    : 'text-[#1A0B0D]/70 hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#241216] dark:hover:text-white'
                 }`}
               >
                 <Sun className="h-3.5 w-3.5" />
@@ -657,10 +764,10 @@ export function App() {
                 type="button"
                 onClick={() => setTheme('dark')}
                 aria-pressed={theme === 'dark'}
-                className={`inline-flex cursor-pointer items-center gap-1.5 border-l-[1.5px] border-[#0A192F] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-[#38BDF8]/55 ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 border-l-[1.5px] border-[#1A0B0D] px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition tabular-nums-mono dark:border-[var(--cs-accent-border)] ${
                   theme === 'dark'
-                    ? 'bg-[#38BDF8] text-[#0A192F]'
-                    : 'text-[#0A192F]/70 hover:bg-[#F4F6F8] dark:text-slate-400 dark:hover:bg-[#0F1E36]'
+                    ? 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                    : 'text-[#1A0B0D]/70 hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#241216]'
                 }`}
               >
                 <Moon className="h-3.5 w-3.5" />
@@ -669,6 +776,46 @@ export function App() {
             </div>
           </div>
         </div>
+
+        {/* Collapsible Header Color Customizer Drawer */}
+        {colorsOpen && (
+          <div className="border-t-[1.5px] border-[#1A0B0D]/20 bg-[#F4F6F8] dark:border-[#3D2227] dark:bg-[#14090B]">
+            <div className="mx-auto max-w-[1440px] px-5 py-4 sm:px-8">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#1A0B0D] dark:text-[#F8FAFC]">
+                  Personalizar colores de la app y equipos
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setColorsOpen(false)}
+                  aria-label="Cerrar selector de colores"
+                  className="inline-flex cursor-pointer items-center gap-1 border border-[#1A0B0D]/25 bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D] hover:border-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200"
+                >
+                  <X className="h-3 w-3" />
+                  Cerrar
+                </button>
+              </div>
+              <ClubColorsPanel
+                appAccent={appAccent}
+                teamAColor={effectiveTeamAColor}
+                teamBColor={effectiveTeamBColor}
+                teamAName={dataset ? metadata.teamAName : undefined}
+                teamBName={dataset ? metadata.teamBName : undefined}
+                defaultColors={defaultColors}
+                onChangeAppAccent={setAppAccent}
+                onChangeTeamAColor={(hex) =>
+                  setMetadata((prev) => ({ ...prev, teamAColor: hex }))
+                }
+                onChangeTeamBColor={(hex) =>
+                  setMetadata((prev) => ({ ...prev, teamBColor: hex }))
+                }
+                onApplyPreset={handleApplyColorPreset}
+                onSaveAsDefault={handleSaveColorsAsDefault}
+                onResetToCat={handleResetColorsToCat}
+              />
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
@@ -715,13 +862,13 @@ export function App() {
         />
 
         {archiveNotice && (
-          <div className="flex items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-2.5 text-xs font-bold text-[#0A192F] dark:bg-[#22C55E]/18 dark:text-emerald-100">
+          <div className="flex items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-2.5 text-xs font-bold text-[#1A0B0D] dark:bg-[#22C55E]/18 dark:text-emerald-100">
             <span>{archiveNotice}</span>
             <button
               type="button"
               onClick={() => setArchiveNotice(null)}
               aria-label="Cerrar aviso"
-              className="shrink-0 cursor-pointer p-0.5 text-[#0A192F]/70 hover:text-[#0A192F] dark:text-emerald-100/70 dark:hover:text-white"
+              className="shrink-0 cursor-pointer p-0.5 text-[#1A0B0D]/70 hover:text-[#1A0B0D] dark:text-emerald-100/70 dark:hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -747,6 +894,8 @@ export function App() {
               mapping={mapping}
               teamAssignment={teamAssignment}
               stats={stats}
+              appAccent={appAccent}
+              defaultColors={defaultColors}
               onMetadataChange={(patch) =>
                 setMetadata((prev) => ({ ...prev, ...patch }))
               }
@@ -755,6 +904,10 @@ export function App() {
               onTeamAssignmentChange={handleTeamAssignmentChange}
               onSwapTeams={handleSwapTeams}
               onColumnMappingChange={handleColumnMappingChange}
+              onChangeAppAccent={setAppAccent}
+              onApplyColorPreset={handleApplyColorPreset}
+              onSaveColorsAsDefault={handleSaveColorsAsDefault}
+              onResetColorsToCat={handleResetColorsToCat}
             />
 
             <PreviewExportStep
@@ -762,19 +915,23 @@ export function App() {
               stats={stats}
               theme={theme}
               format={exportFormat}
+              appAccent={appAccent}
               onToggleTheme={toggleTheme}
               onFormatChange={setExportFormat}
             />
           </>
         ) : (
-          <section className="flex flex-col items-center justify-center border-2 border-dashed border-[#0A192F]/25 bg-white/75 px-6 py-14 text-center dark:border-slate-700 dark:bg-[#0A192F]/70">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center border-[1.5px] border-[#0A192F]/25 bg-[#F4F6F8] text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#38BDF8]">
+          <section className="flex flex-col items-center justify-center border-2 border-dashed border-[#1A0B0D]/25 bg-white/80 px-6 py-14 text-center dark:border-[#4B2B31] dark:bg-[#1B0C0F]/80">
+            <div
+              className="mb-3 flex h-12 w-12 items-center justify-center border-[1.5px] border-[#1A0B0D]/25 bg-[#F4F6F8] dark:border-[#4B2B31] dark:bg-[#241216]"
+              style={{ color: 'var(--cs-accent)' }}
+            >
               <Layers3 className="h-6 w-6" />
             </div>
-            <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#0A192F] dark:text-[#F8FAFC]">
+            <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#1A0B0D] dark:text-[#F8FAFC]">
               Esperando datos del partido
             </h3>
-            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#0F172A]/65 dark:text-slate-300">
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#2A1518]/70 dark:text-slate-300">
               Subí un archivo{' '}
               <span className="font-bold tabular-nums-mono">.xlsx</span>,{' '}
               <span className="font-bold tabular-nums-mono">.csv</span>,{' '}
@@ -790,8 +947,8 @@ export function App() {
       </main>
 
       {/* Minimal App Footer */}
-      <footer className="mt-6 border-t border-[#0A192F]/15 bg-[#F4F6F8] py-5 dark:border-slate-800 dark:bg-[#0A192F]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-5 text-[11px] font-semibold tracking-[0.1em] text-[#0F172A]/60 sm:px-8 tabular-nums-mono dark:text-slate-400">
+      <footer className="mt-6 border-t border-[#1A0B0D]/15 bg-[#F4F6F8] py-5 dark:border-[#3D2227] dark:bg-[#1B0C0F]">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-5 text-[11px] font-semibold tracking-[0.1em] text-[#2A1518]/65 sm:px-8 tabular-nums-mono dark:text-slate-400">
           <span>CORTESTATS // CONECTADO CON VIDEOCAT (FIREBASE FIRESTORE)</span>
           <span>EXCEL .XLSX · CSV · XML · JSON · PDF A4 · PNG DINÁMICAS</span>
         </div>

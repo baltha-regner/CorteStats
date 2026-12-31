@@ -124,7 +124,7 @@ export function MatchArchiveBar({
   };
 
   return (
-    <section className="border-[1.5px] border-[#0A192F] bg-white shadow-[3px_3px_0px_#0A192F] dark:border-[#38BDF8]/45 dark:bg-[#0A192F] dark:shadow-[3px_3px_0px_#020617]">
+    <section className="border-[1.5px] border-[#1A0B0D] bg-white shadow-[3px_3px_0px_#1A0B0D] dark:border-[var(--cs-accent-border)] dark:bg-[#1B0C0F] dark:shadow-[3px_3px_0px_#080304]">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -132,7 +132,7 @@ export function MatchArchiveBar({
             onClick={() => setExpanded((v) => !v)}
             className="inline-flex cursor-pointer items-center gap-2.5 text-left transition hover:opacity-85"
           >
-            <span className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#0A192F] bg-[#38BDF8]/20 text-[#0A192F] dark:border-[#38BDF8]/60 dark:bg-[#0F1E36] dark:text-[#38BDF8]">
+            <span className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#1A0B0D] bg-[var(--cs-accent-soft-strong)] text-[#1A0B0D] dark:border-[var(--cs-accent-border)] dark:bg-[#241216] dark:text-[var(--cs-accent)]">
               {isFirebaseConfigured ? (
                 <Cloud className="h-3.5 w-3.5" />
               ) : (
@@ -140,24 +140,24 @@ export function MatchArchiveBar({
               )}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#0A192F] dark:text-[#F8FAFC]">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] dark:text-[#F8FAFC]">
                 {isFirebaseConfigured
                   ? 'Base compartida · VideoCAT'
                   : 'Historial de partidos'}
               </span>
               {isFirebaseConfigured && (
-                <span className="border border-[#38BDF8] bg-[#38BDF8]/15 px-1.5 py-0.5 text-[10px] font-extrabold text-[#0A192F] tabular-nums-mono dark:text-[#38BDF8]">
+                <span className="border border-[var(--cs-accent)] bg-[var(--cs-accent-soft-strong)] px-1.5 py-0.5 text-[10px] font-extrabold text-[#1A0B0D] tabular-nums-mono dark:text-[var(--cs-accent)]">
                   {videoCatMatches.length} nube
                 </span>
               )}
-              <span className="border border-[#0A192F]/25 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold text-[#0F172A]/80 tabular-nums-mono dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200">
+              <span className="border border-[#1A0B0D]/25 bg-[#F4F6F8] px-1.5 py-0.5 text-[10px] font-bold text-[#2A1518]/80 tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200">
                 {matches.length} local
               </span>
             </div>
             {expanded ? (
-              <ChevronUp className="h-4 w-4 text-[#0A192F]/70 dark:text-slate-300" />
+              <ChevronUp className="h-4 w-4 text-[#1A0B0D]/70 dark:text-slate-300" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-[#0A192F]/70 dark:text-slate-300" />
+              <ChevronDown className="h-4 w-4 text-[#1A0B0D]/70 dark:text-slate-300" />
             )}
           </button>
 
@@ -167,8 +167,8 @@ export function MatchArchiveBar({
               onClick={onOpenAuthModal}
               className={`inline-flex cursor-pointer items-center gap-1 border px-2 py-1 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono ${
                 videoCatAuth.isAdmin
-                  ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#0A192F] dark:text-[#22C55E]'
-                  : 'border-[#0A192F]/25 bg-[#F4F6F8] text-[#0F172A]/70 hover:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-300'
+                  ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#1A0B0D] dark:text-[#22C55E]'
+                  : 'border-[#1A0B0D]/25 bg-[#F4F6F8] text-[#2A1518]/70 hover:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-300'
               }`}
             >
               {videoCatAuth.isAdmin ? (
@@ -194,7 +194,7 @@ export function MatchArchiveBar({
               <button
                 type="button"
                 onClick={onOpenPublishModal}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#38BDF8] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#38BDF8]"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-[var(--cs-accent)] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white dark:border-[var(--cs-accent)]"
               >
                 <CloudUpload className="h-3.5 w-3.5" />
                 Guardar en VideoCAT
@@ -203,7 +203,7 @@ export function MatchArchiveBar({
             <button
               type="button"
               onClick={onSaveCurrent}
-              className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#22C55E] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#22C55E]"
+              className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-[#22C55E] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white dark:border-[#22C55E]"
             >
               <Save className="h-3.5 w-3.5" />
               Guardar local
@@ -211,7 +211,7 @@ export function MatchArchiveBar({
             <button
               type="button"
               onClick={onExportCurrentJson}
-              className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-[#F4F6F8] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] hover:bg-white dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]"
+              className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D]/35 bg-[#F4F6F8] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:border-[#1A0B0D] hover:bg-white dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)]"
             >
               <Download className="h-3.5 w-3.5" />
               JSON
@@ -221,17 +221,17 @@ export function MatchArchiveBar({
       </div>
 
       {expanded && (
-        <div className="border-t border-[#0A192F]/15 bg-[#F4F6F8]/70 px-4 py-3 sm:px-5 dark:border-slate-700/80 dark:bg-[#091426]/90">
+        <div className="border-t border-[#1A0B0D]/15 bg-[#F4F6F8]/70 px-4 py-3 sm:px-5 dark:border-[#3D2227] dark:bg-[#14090B]/90">
           {/* Tabs */}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex border-[1.5px] border-[#0A192F] bg-white dark:border-[#38BDF8]/50 dark:bg-[#0F1E36]">
+            <div className="inline-flex border-[1.5px] border-[#1A0B0D] bg-white dark:border-[var(--cs-accent-border)] dark:bg-[#241216]">
               <button
                 type="button"
                 onClick={() => setActiveTab('cloud')}
                 className={`inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition ${
                   activeTab === 'cloud'
-                    ? 'bg-[#38BDF8] text-[#0A192F]'
-                    : 'text-[#0A192F]/70 hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#172B4D]'
+                    ? 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                    : 'text-[#1A0B0D]/70 hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#311A1F]'
                 }`}
               >
                 <Cloud className="h-3.5 w-3.5" />
@@ -240,10 +240,10 @@ export function MatchArchiveBar({
               <button
                 type="button"
                 onClick={() => setActiveTab('local')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 border-l-[1.5px] border-[#0A192F] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition dark:border-[#38BDF8]/40 ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 border-l-[1.5px] border-[#1A0B0D] px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider transition dark:border-[var(--cs-accent-border)] ${
                   activeTab === 'local'
-                    ? 'bg-[#0A192F] text-white dark:bg-[#22C55E] dark:text-[#0A192F]'
-                    : 'text-[#0A192F]/70 hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#172B4D]'
+                    ? 'bg-[#1A0B0D] text-white dark:bg-[#22C55E] dark:text-[#1A0B0D]'
+                    : 'text-[#1A0B0D]/70 hover:bg-[#F4F6F8] dark:text-slate-300 dark:hover:bg-[#311A1F]'
                 }`}
               >
                 <Archive className="h-3.5 w-3.5" />
@@ -256,7 +256,7 @@ export function MatchArchiveBar({
                 <select
                   value={teamFilter}
                   onChange={(e) => setTeamFilter(e.target.value)}
-                  className="cursor-pointer border border-[#0A192F]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#0A192F] outline-none dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                  className="cursor-pointer border border-[#1A0B0D]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1A0B0D] outline-none dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
                 >
                   <option value="all">Todas las categorías</option>
                   {videoCatTeams.map((t) => (
@@ -266,13 +266,13 @@ export function MatchArchiveBar({
                   ))}
                 </select>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#0A192F]/45 dark:text-slate-400" />
+                  <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#1A0B0D]/45 dark:text-slate-400" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buscar rival o fecha..."
-                    className="w-44 border border-[#0A192F]/30 bg-white py-1 pl-6 pr-2 text-[11px] font-semibold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                    className="w-44 border border-[#1A0B0D]/30 bg-white py-1 pl-6 pr-2 text-[11px] font-semibold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
                   />
                 </div>
               </div>
@@ -281,17 +281,17 @@ export function MatchArchiveBar({
 
           {activeTab === 'cloud' ? (
             !isFirebaseConfigured ? (
-              <p className="py-4 text-center text-xs font-medium text-[#0F172A]/65 dark:text-slate-300">
+              <p className="py-4 text-center text-xs font-medium text-[#2A1518]/65 dark:text-slate-300">
                 Configurá <code className="tabular-nums-mono">VITE_FIREBASE_*</code>{' '}
                 en <code className="tabular-nums-mono">.env.local</code> para
                 conectar con la base compartida de VideoCAT.
               </p>
             ) : cloudError ? (
-              <div className="border border-[#EF4444] bg-[#EF4444]/10 p-3 text-xs font-semibold text-[#0A192F] dark:text-red-100">
+              <div className="border border-[#EF4444] bg-[#EF4444]/10 p-3 text-xs font-semibold text-[#1A0B0D] dark:text-red-100">
                 Error al leer VideoCAT: {cloudError}
               </div>
             ) : filteredCloudMatches.length === 0 ? (
-              <p className="py-4 text-center text-xs font-medium text-[#0F172A]/65 dark:text-slate-300">
+              <p className="py-4 text-center text-xs font-medium text-[#2A1518]/65 dark:text-slate-300">
                 No hay partidos en VideoCAT que coincidan con el filtro actual.
               </p>
             ) : (
@@ -307,17 +307,17 @@ export function MatchArchiveBar({
                   return (
                     <div
                       key={match.id}
-                      className={`flex flex-col justify-between gap-2.5 border-[1.5px] bg-white p-3 dark:bg-[#0F1E36] ${
+                      className={`flex flex-col justify-between gap-2.5 border-[1.5px] bg-white p-3 dark:bg-[#241216] ${
                         isActive
-                          ? 'border-[#38BDF8] ring-1 ring-[#38BDF8]'
-                          : 'border-[#0A192F]/25 dark:border-slate-700'
+                          ? 'border-[var(--cs-accent)] ring-1 ring-[var(--cs-accent)]'
+                          : 'border-[#1A0B0D]/25 dark:border-[#3D2227]'
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                          <span className="truncate text-xs font-extrabold uppercase text-[#1A0B0D] dark:text-[#F8FAFC]">
                             {teamLabel}{' '}
-                            <span className="text-[#38BDF8] tabular-nums-mono">
+                            <span className="text-[var(--cs-accent)] tabular-nums-mono">
                               {match.score.cat}–{match.score.rival}
                             </span>{' '}
                             {match.opponent}
@@ -332,16 +332,16 @@ export function MatchArchiveBar({
                               </span>
                             )}
                             {isActive && (
-                              <span className="bg-[#38BDF8] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#0A192F] tabular-nums-mono">
+                              <span className="bg-[var(--cs-accent)] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#1A0B0D] tabular-nums-mono">
                                 Activo
                               </span>
                             )}
                           </div>
                         </div>
-                        <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+                        <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
                           {match.date} · {match.tournament} · {match.round}
                         </p>
-                        <p className="mt-0.5 text-[10px] font-semibold text-[#0F172A]/55 tabular-nums-mono dark:text-slate-400">
+                        <p className="mt-0.5 text-[10px] font-semibold text-[#2A1518]/55 tabular-nums-mono dark:text-slate-400">
                           INGR {match.stats.cat.circleEntries}/
                           {match.stats.rival.circleEntries} · CC{' '}
                           {match.stats.cat.penaltyCorners.converted}/
@@ -354,7 +354,7 @@ export function MatchArchiveBar({
                         <button
                           type="button"
                           onClick={() => onLoadVideoCatMatch(match)}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border border-[#0A192F] bg-[#38BDF8] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#38BDF8]"
+                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border border-[#1A0B0D] bg-[var(--cs-accent)] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white dark:border-[var(--cs-accent)]"
                         >
                           <FolderOpen className="h-3 w-3" />
                           Abrir en CorteStats
@@ -390,7 +390,7 @@ export function MatchArchiveBar({
               </div>
             )
           ) : matches.length === 0 ? (
-            <p className="py-4 text-center text-xs font-medium text-[#0F172A]/65 dark:text-slate-300">
+            <p className="py-4 text-center text-xs font-medium text-[#2A1518]/65 dark:text-slate-300">
               Todavía no guardaste partidos localmente. Cargá un archivo y tocá{' '}
               <strong>&ldquo;Guardar local&rdquo;</strong> para conservar los
               eventos completos en este navegador.
@@ -409,17 +409,17 @@ export function MatchArchiveBar({
                 return (
                   <div
                     key={match.id}
-                    className={`flex flex-col justify-between gap-2.5 border-[1.5px] bg-white p-3 dark:bg-[#0F1E36] ${
+                    className={`flex flex-col justify-between gap-2.5 border-[1.5px] bg-white p-3 dark:bg-[#241216] ${
                       isActive
-                        ? 'border-[#38BDF8] ring-1 ring-[#38BDF8]'
-                        : 'border-[#0A192F]/25 dark:border-slate-700'
+                        ? 'border-[var(--cs-accent)] ring-1 ring-[var(--cs-accent)]'
+                        : 'border-[#1A0B0D]/25 dark:border-[#3D2227]'
                     }`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                        <span className="truncate text-xs font-extrabold uppercase text-[#1A0B0D] dark:text-[#F8FAFC]">
                           {match.metadata.teamAName}{' '}
-                          <span className="text-[#38BDF8] tabular-nums-mono">
+                          <span className="text-[var(--cs-accent)] tabular-nums-mono">
                             {match.summary.scoreA}–{match.summary.scoreB}
                           </span>{' '}
                           {match.metadata.teamBName}
@@ -428,22 +428,22 @@ export function MatchArchiveBar({
                           {match.videoCatMatchId && (
                             <span
                               title="Vinculado con un partido en VideoCAT"
-                              className="bg-[#38BDF8]/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#38BDF8] tabular-nums-mono"
+                              className="bg-[var(--cs-accent-soft-strong)] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[var(--cs-accent)] tabular-nums-mono"
                             >
                               VCAT
                             </span>
                           )}
                           {isActive && (
-                            <span className="bg-[#22C55E] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#0A192F] tabular-nums-mono">
+                            <span className="bg-[#22C55E] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#1A0B0D] tabular-nums-mono">
                               Activo
                             </span>
                           )}
                         </div>
                       </div>
-                      <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+                      <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
                         {dateMeta || match.fileName}
                       </p>
-                      <p className="mt-0.5 text-[10px] font-semibold text-[#0F172A]/55 tabular-nums-mono dark:text-slate-400">
+                      <p className="mt-0.5 text-[10px] font-semibold text-[#2A1518]/55 tabular-nums-mono dark:text-slate-400">
                         {match.summary.totalEvents} EVENTOS ·{' '}
                         {new Date(match.savedAt).toLocaleDateString('es-AR')}
                       </p>
@@ -453,7 +453,7 @@ export function MatchArchiveBar({
                       <button
                         type="button"
                         onClick={() => onLoadMatch(match)}
-                        className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border border-[#0A192F] bg-[#0A192F] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-[#38BDF8] hover:text-[#0A192F] dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F] dark:hover:bg-white"
+                        className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border border-[#1A0B0D] bg-[#1A0B0D] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-[var(--cs-accent)] hover:text-[var(--cs-accent-text)] dark:border-[var(--cs-accent)] dark:bg-[var(--cs-accent)] dark:text-[var(--cs-accent-text)] dark:hover:bg-white"
                       >
                         <FolderOpen className="h-3 w-3" />
                         Abrir
@@ -462,7 +462,7 @@ export function MatchArchiveBar({
                         type="button"
                         onClick={() => onExportMatchJson(match)}
                         title="Exportar archivo JSON (cortestats.match.v1)"
-                        className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#0A192F]/30 bg-[#F4F6F8] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] hover:bg-white tabular-nums-mono dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                        className="inline-flex cursor-pointer items-center justify-center gap-1 border border-[#1A0B0D]/30 bg-[#F4F6F8] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:border-[#1A0B0D] hover:bg-white tabular-nums-mono dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-slate-200 dark:hover:border-[var(--cs-accent)]"
                       >
                         <Download className="h-3 w-3" />
                         JSON

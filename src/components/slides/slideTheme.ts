@@ -1,4 +1,16 @@
 import type { ThemeMode } from '../../types';
+import {
+  DEFAULT_CLUB_COLORS,
+  getContrastText,
+  getReadableAccentOnBg,
+  getTintBg,
+  getVisibleBorder,
+  hexToRgba,
+  isLightColor,
+  isVeryDarkColor,
+  normalizeHex,
+  type ClubColorConfig,
+} from '../../utils/themePalette';
 
 export interface SlidePalette {
   exportBg: string;
@@ -25,62 +37,113 @@ export interface SlidePalette {
   parityBg: string;
   parityText: string;
   dividerBg: string;
+  // Dynamic brand & team colors (explicit hex/rgba for html-to-image reliability)
+  accent: string;
+  accentText: string;
+  accentReadable: string;
+  accentGridLine: string;
+  teamA: string;
+  teamATextOnFill: string;
+  teamAReadable: string;
+  teamABorder: string;
+  teamAIsLight: boolean;
+  teamAIsVeryDark: boolean;
+  teamB: string;
+  teamBTextOnFill: string;
+  teamBReadable: string;
+  teamBBorder: string;
+  teamBIsLight: boolean;
+  teamBIsVeryDark: boolean;
 }
 
-const LIGHT_PALETTE: SlidePalette = {
+const LIGHT_BASE = {
   exportBg: '#F4F6F8',
-  gridClass: 'blueprint-grid',
-  cardBg: '#F8FAFC',
-  subCardBg: '#F4F6F8',
-  textPrimary: '#0A192F',
-  textSecondary: 'rgba(15, 23, 42, 0.68)',
-  textMuted: 'rgba(10, 25, 47, 0.48)',
-  borderStrong: '#0A192F',
-  borderMedium: 'rgba(10, 25, 47, 0.28)',
-  borderLight: 'rgba(10, 25, 47, 0.14)',
-  trackBg: 'rgba(10, 25, 47, 0.09)',
-  barStroke: '#0A192F',
+  gridClass: 'blueprint-grid' as const,
+  cardBg: '#FFFFFF',
+  subCardBg: '#F8FAFC',
+  textPrimary: '#1A0B0D',
+  textSecondary: 'rgba(42, 21, 24, 0.72)',
+  textMuted: 'rgba(26, 11, 13, 0.5)',
+  borderStrong: '#1A0B0D',
+  borderMedium: 'rgba(26, 11, 13, 0.28)',
+  borderLight: 'rgba(26, 11, 13, 0.14)',
+  trackBg: 'rgba(26, 11, 13, 0.09)',
+  barStroke: '#1A0B0D',
   badgeBg: '#F8FAFC',
   pitchBg: '#F4F6F8',
-  pitchLine: '#0A192F',
-  teamATotalBg: 'rgba(56, 189, 248, 0.16)',
-  teamBTotalBg: 'rgba(239, 68, 68, 0.16)',
+  pitchLine: '#1A0B0D',
   greenTintBg: 'rgba(34, 197, 94, 0.14)',
   pcMissedBg: '#F4F6F8',
-  pcMissedBorder: 'rgba(10, 25, 47, 0.28)',
-  pcMissedText: 'rgba(10, 25, 47, 0.48)',
+  pcMissedBorder: 'rgba(26, 11, 13, 0.28)',
+  pcMissedText: 'rgba(26, 11, 13, 0.48)',
   parityBg: '#F4F6F8',
-  parityText: '#0F172A',
-  dividerBg: '#F8FAFC',
+  parityText: '#1A0B0D',
+  dividerBg: '#FFFFFF',
 };
 
-const DARK_PALETTE: SlidePalette = {
-  exportBg: '#0A192F',
-  gridClass: 'blueprint-grid-dark',
-  cardBg: '#0F1E36',
-  subCardBg: '#091426',
+const DARK_BASE = {
+  exportBg: '#120709',
+  gridClass: 'blueprint-grid-dark' as const,
+  cardBg: '#1C0D10',
+  subCardBg: '#14090B',
   textPrimary: '#F8FAFC',
-  textSecondary: 'rgba(226, 232, 240, 0.78)',
-  textMuted: 'rgba(148, 163, 184, 0.68)',
-  borderStrong: 'rgba(248, 250, 252, 0.75)',
-  borderMedium: 'rgba(148, 163, 184, 0.30)',
-  borderLight: 'rgba(148, 163, 184, 0.16)',
-  trackBg: 'rgba(248, 250, 252, 0.10)',
+  textSecondary: 'rgba(241, 245, 249, 0.78)',
+  textMuted: 'rgba(203, 213, 225, 0.65)',
+  borderStrong: 'rgba(248, 250, 252, 0.78)',
+  borderMedium: 'rgba(241, 245, 249, 0.28)',
+  borderLight: 'rgba(241, 245, 249, 0.14)',
+  trackBg: 'rgba(248, 250, 252, 0.1)',
   barStroke: '#F8FAFC',
-  badgeBg: '#0F1E36',
-  pitchBg: '#091426',
-  pitchLine: '#E2E8F0',
-  teamATotalBg: 'rgba(56, 189, 248, 0.22)',
-  teamBTotalBg: 'rgba(239, 68, 68, 0.24)',
+  badgeBg: '#1C0D10',
+  pitchBg: '#14090B',
+  pitchLine: '#F1F5F9',
   greenTintBg: 'rgba(34, 197, 94, 0.18)',
-  pcMissedBg: '#091426',
-  pcMissedBorder: 'rgba(148, 163, 184, 0.35)',
-  pcMissedText: 'rgba(203, 213, 225, 0.65)',
-  parityBg: '#1E293B',
+  pcMissedBg: '#14090B',
+  pcMissedBorder: 'rgba(203, 213, 225, 0.35)',
+  pcMissedText: 'rgba(226, 232, 240, 0.65)',
+  parityBg: '#2B181C',
   parityText: '#F8FAFC',
-  dividerBg: '#0F1E36',
+  dividerBg: '#1C0D10',
 };
 
-export function getSlidePalette(theme: ThemeMode): SlidePalette {
-  return theme === 'dark' ? DARK_PALETTE : LIGHT_PALETTE;
+export function getSlidePalette(
+  theme: ThemeMode,
+  colors?: Partial<ClubColorConfig>
+): SlidePalette {
+  const base = theme === 'dark' ? DARK_BASE : LIGHT_BASE;
+
+  const accent = normalizeHex(
+    colors?.appAccent,
+    DEFAULT_CLUB_COLORS.appAccent
+  );
+  const teamA = normalizeHex(
+    colors?.teamAColor,
+    DEFAULT_CLUB_COLORS.teamAColor
+  );
+  const teamB = normalizeHex(
+    colors?.teamBColor,
+    DEFAULT_CLUB_COLORS.teamBColor
+  );
+
+  return {
+    ...base,
+    teamATotalBg: getTintBg(teamA, theme),
+    teamBTotalBg: getTintBg(teamB, theme),
+    accent,
+    accentText: getContrastText(accent),
+    accentReadable: getReadableAccentOnBg(accent, theme),
+    accentGridLine: hexToRgba(accent, 0.12),
+    teamA,
+    teamATextOnFill: getContrastText(teamA),
+    teamAReadable: getReadableAccentOnBg(teamA, theme),
+    teamABorder: getVisibleBorder(teamA, theme),
+    teamAIsLight: isLightColor(teamA),
+    teamAIsVeryDark: isVeryDarkColor(teamA),
+    teamB,
+    teamBTextOnFill: getContrastText(teamB),
+    teamBReadable: getReadableAccentOnBg(teamB, theme),
+    teamBBorder: getVisibleBorder(teamB, theme),
+    teamBIsLight: isLightColor(teamB),
+    teamBIsVeryDark: isVeryDarkColor(teamB),
+  };
 }

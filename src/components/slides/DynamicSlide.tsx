@@ -21,6 +21,7 @@ interface DynamicSlideProps {
   stats: MatchStats;
   theme: ThemeMode;
   format: ExportFormat;
+  appAccent?: string;
 }
 
 const QUARTER_LABELS = ['Q1', 'Q2', 'Q3', 'Q4'] as const;
@@ -57,7 +58,17 @@ function ScoreboardBlock({
             compact ? 'py-[18px]' : 'py-[26px]'
           }`}
         >
-          <div className="absolute left-0 right-0 top-0 h-[7px] bg-[#38BDF8]" />
+          <div
+            className="absolute left-0 right-0 top-0 h-[8px]"
+            style={{
+              backgroundColor: palette.teamA,
+              borderBottom: palette.teamAIsLight
+                ? `1.5px solid ${palette.teamABorder}`
+                : palette.teamAIsVeryDark
+                  ? `1.5px solid ${palette.teamABorder}`
+                  : 'none',
+            }}
+          />
           <h2
             className={`mb-[10px] line-clamp-2 text-center font-extrabold uppercase leading-[1.08] tracking-[-0.01em] ${
               compact ? 'text-[23px]' : 'text-[27px]'
@@ -106,7 +117,17 @@ function ScoreboardBlock({
             compact ? 'py-[18px]' : 'py-[26px]'
           }`}
         >
-          <div className="absolute left-0 right-0 top-0 h-[7px] bg-[#EF4444]" />
+          <div
+            className="absolute left-0 right-0 top-0 h-[8px]"
+            style={{
+              backgroundColor: palette.teamB,
+              borderBottom: palette.teamBIsLight
+                ? `1.5px solid ${palette.teamBBorder}`
+                : palette.teamBIsVeryDark
+                  ? `1.5px solid ${palette.teamBBorder}`
+                  : 'none',
+            }}
+          />
           <h2
             className={`mb-[10px] line-clamp-2 text-center font-extrabold uppercase leading-[1.08] tracking-[-0.01em] ${
               compact ? 'text-[23px]' : 'text-[27px]'
@@ -312,16 +333,30 @@ function KpisBlock({
               style={{ backgroundColor: palette.trackBg }}
             >
               <div
-                className="h-full bg-[#38BDF8]"
-                style={{ width: `${total > 0 ? pctA : 50}%` }}
+                className="h-full"
+                style={{
+                  width: `${total > 0 ? pctA : 50}%`,
+                  backgroundColor: palette.teamA,
+                  boxShadow:
+                    palette.teamAIsLight || palette.teamAIsVeryDark
+                      ? `inset 0 0 0 1px ${palette.teamABorder}`
+                      : undefined,
+                }}
               />
               <div
                 className="h-full w-[4px] shrink-0"
                 style={{ backgroundColor: palette.dividerBg }}
               />
               <div
-                className="h-full bg-[#EF4444]"
-                style={{ width: `${total > 0 ? pctB : 50}%` }}
+                className="h-full"
+                style={{
+                  width: `${total > 0 ? pctB : 50}%`,
+                  backgroundColor: palette.teamB,
+                  boxShadow:
+                    palette.teamBIsLight || palette.teamBIsVeryDark
+                      ? `inset 0 0 0 1px ${palette.teamBBorder}`
+                      : undefined,
+                }}
               />
             </div>
           </div>
@@ -356,10 +391,13 @@ function AreaSchematicBlock({
     >
       <div className="grid grid-cols-[1fr_276px_1fr] items-center gap-[16px]">
         <div
-          className={`min-w-0 border-l-4 border-[#38BDF8] px-[16px] ${
+          className={`min-w-0 border-l-[5px] px-[16px] ${
             compact ? 'py-[14px]' : 'py-[18px]'
           }`}
-          style={{ backgroundColor: palette.subCardBg }}
+          style={{
+            backgroundColor: palette.subCardBg,
+            borderLeftColor: palette.teamABorder,
+          }}
         >
           <div
             className="mb-[12px] truncate text-[20px] font-extrabold uppercase"
@@ -434,14 +472,14 @@ function AreaSchematicBlock({
             />
             <path
               d="M 70 18 A 85 85 0 0 0 240 18 Z"
-              fill="#38BDF8"
+              fill={palette.teamAReadable}
               fillOpacity={theme === 'dark' ? '0.22' : '0.14'}
               stroke={palette.pitchLine}
               strokeWidth="3"
             />
             <path
               d="M 155 18 L 155 103 A 85 85 0 0 0 240 18 Z"
-              fill="#EF4444"
+              fill={palette.teamBReadable}
               fillOpacity={theme === 'dark' ? '0.24' : '0.14'}
             />
             <rect
@@ -455,27 +493,30 @@ function AreaSchematicBlock({
 
             <path
               d="M 38 178 L 106 94"
-              stroke="#38BDF8"
+              stroke={palette.teamABorder}
               strokeWidth="5"
               strokeLinecap="square"
             />
-            <polygon points="111,88 96,93 107,104" fill="#38BDF8" />
+            <polygon points="111,88 96,93 107,104" fill={palette.teamABorder} />
 
             <path
               d="M 272 178 L 204 94"
-              stroke="#EF4444"
+              stroke={palette.teamBBorder}
               strokeWidth="5"
               strokeLinecap="square"
             />
-            <polygon points="199,88 214,93 203,104" fill="#EF4444" />
+            <polygon points="199,88 214,93 203,104" fill={palette.teamBBorder} />
           </svg>
         </div>
 
         <div
-          className={`min-w-0 border-r-4 border-[#EF4444] px-[16px] text-right ${
+          className={`min-w-0 border-r-[5px] px-[16px] text-right ${
             compact ? 'py-[14px]' : 'py-[18px]'
           }`}
-          style={{ backgroundColor: palette.subCardBg }}
+          style={{
+            backgroundColor: palette.subCardBg,
+            borderRightColor: palette.teamBBorder,
+          }}
         >
           <div
             className="mb-[12px] truncate text-[20px] font-extrabold uppercase"
@@ -652,14 +693,16 @@ function PenaltyCornersBlock({
   const items = [
     {
       name: metadata.teamAName,
-      accent: '#38BDF8',
+      accent: palette.teamA,
+      border: palette.teamABorder,
       eff: stats.teamA.penaltyCornerEffectiveness,
       goals: stats.teamA.penaltyCornerGoals,
       total: stats.teamA.penaltyCorners,
     },
     {
       name: metadata.teamBName,
-      accent: '#EF4444',
+      accent: palette.teamB,
+      border: palette.teamBBorder,
       eff: stats.teamB.penaltyCornerEffectiveness,
       goals: stats.teamB.penaltyCornerGoals,
       total: stats.teamB.penaltyCorners,
@@ -668,9 +711,9 @@ function PenaltyCornersBlock({
 
   return (
     <section className="grid shrink-0 grid-cols-2 gap-[20px]">
-      {items.map((team) => (
+      {items.map((team, idx) => (
         <div
-          key={team.name + team.accent}
+          key={`${team.name}-${idx}`}
           className={`flex min-w-0 flex-col items-center justify-between gap-[14px] border-[1.5px] px-[22px] ${
             compact ? 'py-[18px]' : 'py-[26px]'
           }`}
@@ -681,8 +724,11 @@ function PenaltyCornersBlock({
         >
           <div className="flex w-full items-center justify-center gap-[10px]">
             <span
-              className="h-[11px] w-[11px] shrink-0"
-              style={{ backgroundColor: team.accent }}
+              className="h-[12px] w-[12px] shrink-0 border-[1.5px]"
+              style={{
+                backgroundColor: team.accent,
+                borderColor: team.border,
+              }}
             />
             <span
               className={`truncate font-extrabold uppercase ${
@@ -808,8 +854,8 @@ function QuartersChartBlock({
   const effectivePeakQuarter =
     seriesKey === 'entries' ? peakQuarter : dynamicPeakIdx + 1;
 
-  const colorA = isPossession ? '#22C55E' : '#38BDF8';
-  const colorB = '#EF4444';
+  const colorA = isPossession ? '#22C55E' : palette.teamA;
+  const colorB = isPossession ? '#EF4444' : palette.teamB;
   const legendA = isPossession
     ? `RECUPERACIONES (${metadata.teamAName})`
     : metadata.teamAName;
@@ -826,7 +872,7 @@ function QuartersChartBlock({
       ? '#22C55E'
       : '#EF4444'
     : '#22C55E';
-  const badgeColor = isPossession && balanceVal < 0 ? '#FFFFFF' : '#0A192F';
+  const badgeColor = isPossession && balanceVal < 0 ? '#FFFFFF' : '#1A0B0D';
 
   const rawMax = Math.max(...seriesA, ...seriesB, 4);
   const niceStep = rawMax <= 8 ? 2 : rawMax <= 16 ? 4 : rawMax <= 28 ? 5 : 10;
@@ -1042,18 +1088,44 @@ function QuartersChartBlock({
               : idx + 1 === effectivePeakQuarter;
             const badge = isPossession
               ? diff === 0
-                ? { text: '=', bg: palette.parityBg, color: palette.parityText }
+                ? {
+                    text: '=',
+                    bg: palette.parityBg,
+                    color: palette.parityText,
+                    border: palette.borderMedium,
+                  }
                 : diff > 0
-                  ? { text: `+${diff}`, bg: '#22C55E', color: '#0A192F' }
-                  : { text: `${diff}`, bg: '#EF4444', color: '#FFFFFF' }
-              : diff === 0
-                ? { text: '=', bg: palette.parityBg, color: palette.parityText }
-                : diff > 0
-                  ? { text: `A +${diff}`, bg: '#38BDF8', color: '#0A192F' }
+                  ? {
+                      text: `+${diff}`,
+                      bg: '#22C55E',
+                      color: '#1A0B0D',
+                      border: '#22C55E',
+                    }
                   : {
-                      text: `B +${Math.abs(diff)}`,
+                      text: `${diff}`,
                       bg: '#EF4444',
                       color: '#FFFFFF',
+                      border: '#EF4444',
+                    }
+              : diff === 0
+                ? {
+                    text: '=',
+                    bg: palette.parityBg,
+                    color: palette.parityText,
+                    border: palette.borderMedium,
+                  }
+                : diff > 0
+                  ? {
+                      text: `A +${diff}`,
+                      bg: palette.teamA,
+                      color: palette.teamATextOnFill,
+                      border: palette.teamABorder,
+                    }
+                  : {
+                      text: `B +${Math.abs(diff)}`,
+                      bg: palette.teamB,
+                      color: palette.teamBTextOnFill,
+                      border: palette.teamBBorder,
                     };
 
             return (
@@ -1078,10 +1150,11 @@ function QuartersChartBlock({
                   {qLabel}
                 </span>
                 <span
-                  className="w-full py-[6px] text-center text-[17px] font-bold tracking-[0.06em] tabular-nums-mono"
+                  className="w-full border-[1.5px] py-[6px] text-center text-[17px] font-bold tracking-[0.06em] tabular-nums-mono"
                   style={{
                     backgroundColor: badge.bg,
                     color: badge.color,
+                    borderColor: badge.border,
                   }}
                 >
                   {badge.text}
@@ -1208,8 +1281,11 @@ function PossessionBlock({
             </div>
 
             <div
-              className="border-t-4 border-[#38BDF8] px-[14px] py-[12px] text-center"
-              style={{ backgroundColor: palette.subCardBg }}
+              className="border-t-4 px-[14px] py-[12px] text-center"
+              style={{
+                backgroundColor: palette.subCardBg,
+                borderTopColor: palette.accentReadable,
+              }}
             >
               <div
                 className="text-[11px] font-bold tracking-[0.12em] tabular-nums-mono"
@@ -1270,11 +1346,11 @@ function PossessionBlock({
 
 const TACTICAL_LABELS: Record<
   TacticalFieldKey,
-  { title: string; accent: string }
+  { title: string; colorKey: 'accent' | 'green' | 'red' }
 > = {
-  executions: { title: 'Ejecución', accent: '#38BDF8' },
-  outcomes: { title: 'Resultado', accent: '#22C55E' },
-  blockTypes: { title: 'Tipo de Bloqueo', accent: '#EF4444' },
+  executions: { title: 'Ejecución', colorKey: 'accent' },
+  outcomes: { title: 'Resultado', colorKey: 'green' },
+  blockTypes: { title: 'Tipo de Bloqueo', colorKey: 'red' },
 };
 
 function TacticalListBlock({
@@ -1290,6 +1366,12 @@ function TacticalListBlock({
 }) {
   const field: TacticalFieldKey = block.tacticalField ?? 'executions';
   const meta = TACTICAL_LABELS[field];
+  const metaAccent =
+    meta.colorKey === 'accent'
+      ? palette.accentReadable
+      : meta.colorKey === 'green'
+        ? '#22C55E'
+        : '#EF4444';
   const items = stats.tacticalBreakdown[field].slice(0, 5);
   const maxCount = Math.max(...items.map((i) => i.count), 1);
 
@@ -1305,7 +1387,7 @@ function TacticalListBlock({
         <div className="flex items-center gap-[10px]">
           <span
             className="h-[10px] w-[10px] shrink-0"
-            style={{ backgroundColor: meta.accent }}
+            style={{ backgroundColor: metaAccent }}
           />
           <h3
             className="text-[20px] font-extrabold uppercase tracking-[0.04em]"
@@ -1347,7 +1429,7 @@ function TacticalListBlock({
                       {item.label}
                     </span>
                     {item.goals > 0 && (
-                      <span className="shrink-0 bg-[#22C55E] px-[8px] py-[2px] text-[12px] font-extrabold text-[#0A192F] tabular-nums-mono">
+                      <span className="shrink-0 bg-[#22C55E] px-[8px] py-[2px] text-[12px] font-extrabold text-[#1A0B0D] tabular-nums-mono">
                         {item.goals}G
                       </span>
                     )}
@@ -1375,7 +1457,7 @@ function TacticalListBlock({
                     className="h-full"
                     style={{
                       width: `${fillPct}%`,
-                      backgroundColor: meta.accent,
+                      backgroundColor: metaAccent,
                     }}
                   />
                 </div>
@@ -1396,8 +1478,14 @@ export function DynamicSlide({
   stats,
   theme,
   format,
+  appAccent,
 }: DynamicSlideProps) {
-  const palette = getSlidePalette(theme);
+  const colors = {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  };
+  const palette = getSlidePalette(theme, colors);
   const usagePct = estimateSlideUsagePct(layout.blocks, format);
   const isCompact = layout.blocks.length >= 3 || usagePct > 82;
 
@@ -1500,6 +1588,7 @@ export function DynamicSlide({
       footerHandle={metadata.footerHandle}
       theme={theme}
       format={format}
+      colors={colors}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <div className={isCompact ? 'mb-[12px] shrink-0' : 'mb-[18px] shrink-0'}>

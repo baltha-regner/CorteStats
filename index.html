@@ -9,7 +9,7 @@
       name="description"
       content="Generador client-side de reportes PDF A4 y placas PNG livianas de hockey sobre césped (WhatsApp, IG Feed e Historias) a partir de archivos CSV y XML."
     />
-    <meta name="theme-color" content="#0A192F" />
+    <meta name="theme-color" content="#E11D2E" />
     <meta property="og:title" content="CorteStats · Placas Tácticas de Hockey" />
     <meta
       property="og:description"
@@ -22,10 +22,19 @@
         if (localStorage.getItem('cortestats-theme') === 'dark') {
           document.documentElement.classList.add('dark');
         }
+        var rawColors = localStorage.getItem('cortestats-default-colors-v1');
+        if (rawColors) {
+          var cfg = JSON.parse(rawColors);
+          if (cfg && typeof cfg.appAccent === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.appAccent)) {
+            document.documentElement.style.setProperty('--cs-accent', cfg.appAccent);
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', cfg.appAccent);
+          }
+        }
       } catch (_) {}
     </script>
   </head>
-  <body class="bg-[#F4F6F8] text-[#0A192F] antialiased dark:bg-[#06101F] dark:text-[#F8FAFC]">
+  <body class="bg-[#F4F6F8] text-[#1A0B0D] antialiased dark:bg-[#120709] dark:text-[#F8FAFC]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

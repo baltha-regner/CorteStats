@@ -113,21 +113,21 @@ export const METRIC_DEFINITIONS: MetricDefinition[] = [
     label: 'Córner Corto',
     shortLabel: 'CC',
     description: 'Córners cortos ejecutados / forzados.',
-    accent: '#38BDF8',
+    accent: '#E11D2E',
   },
   {
     key: 'circleEntry',
     label: 'Ingreso al Área',
     shortLabel: 'ÁREA',
     description: 'Penetraciones controladas al círculo de tiro.',
-    accent: '#0A192F',
+    accent: '#1A0B0D',
   },
   {
     key: 'shot',
     label: 'Tiro al Arco',
     shortLabel: 'TIRO',
     description: 'Remates y disparos dirigidos al arco rival.',
-    accent: '#38BDF8',
+    accent: '#E11D2E',
   },
   {
     key: 'card',
@@ -198,6 +198,8 @@ export interface TeamAssignment {
 export interface MatchMetadata {
   teamAName: string;
   teamBName: string;
+  teamAColor?: string;
+  teamBColor?: string;
   scoreA: number;
   scoreB: number;
   manualScoreOverride: boolean;

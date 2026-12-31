@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { FORMAT_SPECS, type ExportFormat, type ThemeMode } from '../../types';
+import type { ClubColorConfig } from '../../utils/themePalette';
 import { getSlidePalette } from './slideTheme';
 
 interface SlideFrameProps {
@@ -9,6 +10,7 @@ interface SlideFrameProps {
   footerHandle: string;
   theme: ThemeMode;
   format: ExportFormat;
+  colors?: Partial<ClubColorConfig>;
   children: ReactNode;
 }
 
@@ -34,15 +36,24 @@ export function SlideFrame({
   footerHandle,
   theme,
   format,
+  colors,
   children,
 }: SlideFrameProps) {
-  const palette = getSlidePalette(theme);
+  const palette = getSlidePalette(theme, colors);
   const spec = FORMAT_SPECS[format];
   const isStory = format === 'ig-story';
   const headerMeta = [tournament.trim(), matchDate.trim()]
     .filter(Boolean)
     .join(' · ')
     .toUpperCase();
+
+  const inlineGridStyle =
+    theme === 'dark'
+      ? {
+          backgroundImage: `linear-gradient(to right, ${palette.accentGridLine} 1px, transparent 1px), linear-gradient(to bottom, ${palette.accentGridLine} 1px, transparent 1px), linear-gradient(to right, rgba(248, 250, 252, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(248, 250, 252, 0.04) 1px, transparent 1px)`,
+          backgroundSize: '100px 100px, 100px 100px, 20px 20px, 20px 20px',
+        }
+      : undefined;
 
   return (
     <div
@@ -54,6 +65,7 @@ export function SlideFrame({
         fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, sans-serif',
         backgroundColor: palette.exportBg,
         color: palette.textPrimary,
+        ...inlineGridStyle,
       }}
     >
       {/* Subtle outer registration marks */}
@@ -106,8 +118,11 @@ export function SlideFrame({
         >
           <div className="flex min-w-0 items-center gap-[12px]">
             <span
-              className="inline-block h-[10px] w-[10px] shrink-0 bg-[#38BDF8]"
-              style={{ boxShadow: `0 0 0 2px ${palette.borderStrong}` }}
+              className="inline-block h-[10px] w-[10px] shrink-0"
+              style={{
+                backgroundColor: palette.accent,
+                boxShadow: `0 0 0 2px ${palette.borderStrong}`,
+              }}
             />
             <span
               className="truncate text-[15px] font-semibold tracking-[0.14em] tabular-nums-mono"

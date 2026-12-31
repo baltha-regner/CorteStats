@@ -6,18 +6,33 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+  --cs-accent: #e11d2e;
+  --cs-accent-hover: #b91c1c;
+  --cs-accent-text: #ffffff;
+  --cs-accent-soft: rgba(225, 29, 46, 0.1);
+  --cs-accent-soft-strong: rgba(225, 29, 46, 0.18);
+  --cs-accent-border: rgba(225, 29, 46, 0.45);
+  --cs-grid-dark-accent: rgba(225, 29, 46, 0.12);
+  --cs-grid-subtle-dark-accent: rgba(225, 29, 46, 0.065);
+  --cs-team-a: #e11d2e;
+  --cs-team-a-text: #ffffff;
+  --cs-team-b: #0284c7;
+  --cs-team-b-text: #ffffff;
+}
+
 @layer base {
   html,
   body {
     background-color: #f4f6f8;
-    color: #0a192f;
+    color: #1a0b0d;
     font-family: var(--font-sans);
     color-scheme: light;
   }
 
   html.dark,
   html.dark body {
-    background-color: #06101f;
+    background-color: #120709;
     color: #f8fafc;
     color-scheme: dark;
   }
@@ -27,25 +42,25 @@
   }
 }
 
-/* Blueprint millimeter grid for 1080x1350 slides (Light) */
+/* Blueprint millimeter grid for slides & PDF (Light — CAT Rojo y Blanco) */
 .blueprint-grid {
   background-color: #f4f6f8;
   background-image:
-    linear-gradient(to right, rgba(10, 25, 47, 0.085) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(10, 25, 47, 0.085) 1px, transparent 1px),
-    linear-gradient(to right, rgba(10, 25, 47, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(10, 25, 47, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(26, 11, 13, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 11, 13, 0.08) 1px, transparent 1px),
+    linear-gradient(to right, rgba(26, 11, 13, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 11, 13, 0.04) 1px, transparent 1px);
   background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
 }
 
-/* Blueprint millimeter grid for 1080x1350 slides (Dark) */
+/* Blueprint millimeter grid for slides & PDF (Dark) */
 .blueprint-grid-dark {
-  background-color: #0a192f;
+  background-color: #120709;
   background-image:
-    linear-gradient(to right, rgba(56, 189, 248, 0.11) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.11) 1px, transparent 1px),
-    linear-gradient(to right, rgba(248, 250, 252, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(248, 250, 252, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, var(--cs-grid-dark-accent) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cs-grid-dark-accent) 1px, transparent 1px),
+    linear-gradient(to right, rgba(248, 250, 252, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 250, 252, 0.04) 1px, transparent 1px);
   background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
 }
 
@@ -53,18 +68,26 @@
 .blueprint-grid-subtle {
   background-color: #f8fafc;
   background-image:
-    linear-gradient(to right, rgba(10, 25, 47, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(10, 25, 47, 0.045) 1px, transparent 1px),
-    linear-gradient(to right, rgba(10, 25, 47, 0.022) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(10, 25, 47, 0.022) 1px, transparent 1px);
+    linear-gradient(to right, rgba(26, 11, 13, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 11, 13, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(26, 11, 13, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 11, 13, 0.022) 1px, transparent 1px);
   background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
 }
 
 .dark .blueprint-grid-subtle {
-  background-color: #06101f;
+  background-color: #120709;
   background-image:
-    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(
+      to right,
+      var(--cs-grid-subtle-dark-accent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      var(--cs-grid-subtle-dark-accent) 1px,
+      transparent 1px
+    ),
     linear-gradient(to right, rgba(248, 250, 252, 0.025) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(248, 250, 252, 0.025) 1px, transparent 1px);
   background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;

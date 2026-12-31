@@ -65,6 +65,7 @@ interface PreviewExportStepProps {
   stats: MatchStats;
   theme: ThemeMode;
   format: ExportFormat;
+  appAccent: string;
   onToggleTheme: () => void;
   onFormatChange: (format: ExportFormat) => void;
 }
@@ -174,7 +175,7 @@ function ScaledBox({
   }, [width, height]);
 
   return (
-    <div className="w-full border-[1.5px] border-[#0A192F] dark:border-[#38BDF8]/50">
+    <div className="w-full border-[1.5px] border-[#1A0B0D] dark:border-[var(--cs-accent-border)]">
       <div
         ref={containerRef}
         className="relative w-full overflow-hidden"
@@ -206,6 +207,7 @@ export function PreviewExportStep({
   stats,
   theme,
   format,
+  appAccent,
   onToggleTheme,
   onFormatChange,
 }: PreviewExportStepProps) {
@@ -231,7 +233,11 @@ export function PreviewExportStep({
   }, [slideLayouts]);
 
   const spec = FORMAT_SPECS[format];
-  const palette = getSlidePalette(theme);
+  const palette = getSlidePalette(theme, {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  });
   const isIgFormat = format === 'ig-feed' || format === 'ig-story';
   const whatsappText = buildWhatsAppCaption(metadata, stats);
   const whatsappWebUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
@@ -690,7 +696,7 @@ export function PreviewExportStep({
   const safeOverlay =
     showSafeZone && isIgFormat ? (
       <div
-        className="pointer-events-none absolute border-2 border-dashed border-[#38BDF8] bg-[#38BDF8]/5"
+        className="pointer-events-none absolute border-2 border-dashed border-[var(--cs-accent)] bg-[var(--cs-accent-soft)]"
         style={{
           top: `${((spec.safeTopPx ?? 40) / spec.height) * 100}%`,
           bottom: `${((spec.safeBottomPx ?? 40) / spec.height) * 100}%`,
@@ -698,7 +704,7 @@ export function PreviewExportStep({
           right: `${((spec.safeSidePx ?? 40) / spec.width) * 100}%`,
         }}
       >
-        <span className="absolute right-1.5 top-1 bg-[#38BDF8] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#0A192F] tabular-nums-mono">
+        <span className="absolute right-1.5 top-1 bg-[var(--cs-accent)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#1A0B0D] tabular-nums-mono">
           {format === 'ig-story' ? 'Zona segura Historia' : 'Margen IG Feed'}
         </span>
       </div>
@@ -707,19 +713,19 @@ export function PreviewExportStep({
   return (
     <section
       id="paso-3"
-      className="border-2 border-[#0A192F] bg-[#F8FAFC] shadow-[4px_4px_0px_#0A192F] dark:border-[#38BDF8]/45 dark:bg-[#0A192F] dark:shadow-[4px_4px_0px_#020617]"
+      className="border-2 border-[#1A0B0D] bg-[#FFFFFF] shadow-[4px_4px_0px_#1A0B0D] dark:border-[var(--cs-accent-border)] dark:bg-[#1B0C0F] dark:shadow-[4px_4px_0px_#080304]"
     >
       {/* Section Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#0A192F] bg-[#F4F6F8] px-6 py-4 dark:border-[#38BDF8]/35 dark:bg-[#0D203B]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#1A0B0D] bg-[#F4F6F8] px-6 py-4 dark:border-[var(--cs-accent-border)] dark:bg-[#241216]">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#0A192F] bg-[#0A192F] text-xs font-bold text-white tabular-nums-mono dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F]">
+          <span className="inline-flex h-7 w-7 items-center justify-center border-[1.5px] border-[#1A0B0D] bg-[var(--cs-accent)] text-xs font-bold text-[var(--cs-accent-text)] tabular-nums-mono dark:border-[var(--cs-accent)] dark:bg-[var(--cs-accent)] dark:text-[var(--cs-accent-text)]">
             03
           </span>
           <div>
-            <h2 className="text-base font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+            <h2 className="text-base font-extrabold uppercase tracking-wide text-[#1A0B0D] dark:text-[#F8FAFC]">
               Vista previa y exportación
             </h2>
-            <p className="text-xs font-medium text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+            <p className="text-xs font-medium text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
               REPORTE PDF COMPLETO (A4) · PLACAS PNG DINÁMICAS PARA CELULAR
             </p>
           </div>
@@ -728,16 +734,16 @@ export function PreviewExportStep({
         <button
           type="button"
           onClick={onToggleTheme}
-          className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]"
+          className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:border-[#1A0B0D] dark:border-[#55343A] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)]"
         >
           {theme === 'dark' ? (
             <>
-              <Moon className="h-3.5 w-3.5 text-[#38BDF8]" />
+              <Moon className="h-3.5 w-3.5 text-[var(--cs-accent)]" />
               Tema salida: Oscuro
             </>
           ) : (
             <>
-              <Sun className="h-3.5 w-3.5 text-[#0A192F]" />
+              <Sun className="h-3.5 w-3.5 text-[#1A0B0D]" />
               Tema salida: Claro
             </>
           )}
@@ -747,19 +753,19 @@ export function PreviewExportStep({
       <div className="space-y-8 p-6">
         {/* Status / Error Alerts */}
         {exportError && (
-          <div className="border-[1.5px] border-[#EF4444] bg-[#EF4444]/10 px-4 py-2.5 text-xs font-semibold text-[#0A192F] dark:bg-[#EF4444]/15 dark:text-red-100">
+          <div className="border-[1.5px] border-[#EF4444] bg-[#EF4444]/10 px-4 py-2.5 text-xs font-semibold text-[#1A0B0D] dark:bg-[#EF4444]/15 dark:text-red-100">
             {exportError}
           </div>
         )}
 
         {statusMessage && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-3 text-xs font-semibold text-[#0A192F] dark:bg-[#22C55E]/18 dark:text-emerald-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#22C55E] bg-[#22C55E]/12 px-4 py-3 text-xs font-semibold text-[#1A0B0D] dark:bg-[#22C55E]/18 dark:text-emerald-100">
             <span>{statusMessage}</span>
             <a
               href={whatsappWebUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 border border-[#0A192F] bg-[#22C55E] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#22C55E]"
+              className="inline-flex items-center gap-1.5 border border-[#1A0B0D] bg-[#22C55E] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white dark:border-[#22C55E]"
             >
               Abrir WhatsApp
               <ExternalLink className="h-3 w-3" />
@@ -768,22 +774,22 @@ export function PreviewExportStep({
         )}
 
         {/* PRIMARY: Full A4 PDF Report */}
-        <div className="border-2 border-[#0A192F] bg-white p-5 dark:border-[#38BDF8]/60 dark:bg-[#0F1E36]">
+        <div className="border-2 border-[#1A0B0D] bg-white p-5 dark:border-[var(--cs-accent-border)] dark:bg-[#241216]">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#1A0B0D] bg-[var(--cs-accent)] text-[var(--cs-accent-text)] dark:border-[var(--cs-accent)]">
                 <FileText className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#1A0B0D] dark:text-[#F8FAFC]">
                     Reporte Táctico Completo (PDF · {totalPdfPages} págs A4)
                   </h3>
-                  <span className="border border-[#0A192F] bg-[#22C55E] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0A192F] tabular-nums-mono">
+                  <span className="border border-[#1A0B0D] bg-[#22C55E] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#1A0B0D] tabular-nums-mono">
                     Recomendado
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#0F172A]/70 dark:text-slate-300">
+                <p className="mt-1 text-xs leading-relaxed text-[#2A1518]/70 dark:text-slate-300">
                   Incluye todos los datos del partido: minutos de gol, goles por
                   cuarto, 6 KPIs completos, tarjetas V/A/R, esquema de área,
                   ejecuciones de córner corto, gráfico y matriz completa Q1–Q4.
@@ -797,8 +803,8 @@ export function PreviewExportStep({
                 onClick={() => setShowPdfPreview((v) => !v)}
                 className={`inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${
                   showPdfPreview
-                    ? 'border-[#38BDF8] bg-[#38BDF8]/18 text-[#0A192F] dark:text-[#F8FAFC]'
-                    : 'border-[#0A192F]/35 bg-[#F4F6F8] text-[#0A192F] hover:border-[#0A192F] dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]'
+                    ? 'border-[var(--cs-accent)] bg-[var(--cs-accent-soft-strong)] text-[#1A0B0D] dark:text-[#F8FAFC]'
+                    : 'border-[#1A0B0D]/35 bg-[#F4F6F8] text-[#1A0B0D] hover:border-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-slate-200 dark:hover:border-[var(--cs-accent)]'
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
@@ -809,7 +815,7 @@ export function PreviewExportStep({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => handlePdfAction('share')}
-                className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#0A192F] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#0A192F]"
+                className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#1A0B0D] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#1A0B0D]"
               >
                 {busyKey === 'pdf:share' ? (
                   <>
@@ -833,7 +839,7 @@ export function PreviewExportStep({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => handlePdfAction('download')}
-                className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#0A192F] bg-[#0A192F] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[#38BDF8] hover:text-[#0A192F] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F] dark:hover:bg-white"
+                className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#1A0B0D] bg-[#1A0B0D] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-white transition hover:bg-[var(--cs-accent)] hover:text-[var(--cs-accent-text)] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--cs-accent)] dark:bg-[var(--cs-accent)] dark:text-[var(--cs-accent-text)] dark:hover:bg-white"
               >
                 {busyKey === 'pdf:download' ? (
                   <>
@@ -857,12 +863,12 @@ export function PreviewExportStep({
 
           {showPdfPreview && (
             <div
-              className={`mt-5 grid gap-5 border-t border-[#0A192F]/15 pt-5 dark:border-slate-700 ${
+              className={`mt-5 grid gap-5 border-t border-[#1A0B0D]/15 pt-5 dark:border-[#3D2227] ${
                 hasTacticalBreakdown ? 'md:grid-cols-3' : 'md:grid-cols-2'
               }`}
             >
               <div className="min-w-0">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
                   <span>Página 1 · Resumen y KPIs</span>
                   <span>A4</span>
                 </div>
@@ -877,12 +883,13 @@ export function PreviewExportStep({
                     stats={stats}
                     theme={theme}
                     totalPages={totalPdfPages}
+                    appAccent={appAccent}
                   />
                 </ScaledBox>
               </div>
 
               <div className="min-w-0">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+                <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
                   <span>Página 2 · Área, CC y Matriz</span>
                   <span>A4</span>
                 </div>
@@ -897,13 +904,14 @@ export function PreviewExportStep({
                     stats={stats}
                     theme={theme}
                     totalPages={totalPdfPages}
+                    appAccent={appAccent}
                   />
                 </ScaledBox>
               </div>
 
               {hasTacticalBreakdown && (
                 <div className="min-w-0">
-                  <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+                  <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
                     <span>
                       {hasPossession
                         ? 'Página 3 · Posesión, Ejecución y Bloqueo'
@@ -922,6 +930,7 @@ export function PreviewExportStep({
                       stats={stats}
                       theme={theme}
                       totalPages={totalPdfPages}
+                      appAccent={appAccent}
                     />
                   </ScaledBox>
                 </div>
@@ -931,13 +940,13 @@ export function PreviewExportStep({
         </div>
 
         {/* SECONDARY: Dynamic Mobile-First PNG Slide Builder */}
-        <div className="border-t-2 border-[#0A192F]/20 pt-6 dark:border-slate-700">
+        <div className="border-t-2 border-[#1A0B0D]/20 pt-6 dark:border-[#3D2227]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+              <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#1A0B0D] dark:text-[#F8FAFC]">
                 Placas Dinámicas en PNG · Armá cada placa a tu gusto
               </h3>
-              <p className="mt-0.5 text-xs text-[#0F172A]/65 dark:text-slate-300">
+              <p className="mt-0.5 text-xs text-[#2A1518]/65 dark:text-slate-300">
                 Tocá <strong>&ldquo;Personalizar&rdquo;</strong> en cualquier
                 placa para elegir bloques, cambiar títulos y reordenar por
                 arrastre ({spec.width}×{spec.height}px). Se guarda
@@ -949,7 +958,7 @@ export function PreviewExportStep({
               <button
                 type="button"
                 onClick={handleAddSlide}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#38BDF8] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white dark:border-[#38BDF8]"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-[var(--cs-accent)] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white dark:border-[var(--cs-accent)]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Nueva placa
@@ -958,7 +967,7 @@ export function PreviewExportStep({
               <button
                 type="button"
                 onClick={handleRestoreDefaults}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:border-[#1A0B0D] dark:border-[#55343A] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Restaurar 3 base
@@ -970,8 +979,8 @@ export function PreviewExportStep({
                   onClick={() => setShowSafeZone((v) => !v)}
                   className={`inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition ${
                     showSafeZone
-                      ? 'border-[#38BDF8] bg-[#38BDF8]/20 text-[#0A192F] dark:text-[#F8FAFC]'
-                      : 'border-[#0A192F]/35 bg-white text-[#0A192F] hover:border-[#0A192F] dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8]'
+                      ? 'border-[var(--cs-accent)] bg-[var(--cs-accent-soft-strong)] text-[#1A0B0D] dark:text-[#F8FAFC]'
+                      : 'border-[#1A0B0D]/35 bg-white text-[#1A0B0D] hover:border-[#1A0B0D] dark:border-[#55343A] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)]'
                   }`}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -983,7 +992,7 @@ export function PreviewExportStep({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => handleBulkAction('download-all')}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-500 dark:bg-[#0F1E36] dark:text-[#F8FAFC] dark:hover:border-[#38BDF8] dark:hover:bg-[#38BDF8] dark:hover:text-[#0A192F]"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#55343A] dark:bg-[#241216] dark:text-[#F8FAFC] dark:hover:border-[var(--cs-accent)] dark:hover:bg-[var(--cs-accent)] dark:hover:text-[var(--cs-accent-text)]"
               >
                 {busyKey === 'download-all' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -997,7 +1006,7 @@ export function PreviewExportStep({
                 type="button"
                 disabled={busyKey !== null}
                 onClick={() => handleBulkAction('share-all')}
-                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#22C55E] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E]"
+                className="inline-flex cursor-pointer items-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-[#22C55E] px-3 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E]"
               >
                 {busyKey === 'share-all' ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1010,15 +1019,15 @@ export function PreviewExportStep({
           </div>
 
           {/* Format Selector Bar */}
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#0A192F]/20 bg-white px-4 py-3 dark:border-slate-700/80 dark:bg-[#091426]">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-[1.5px] border-[#1A0B0D]/20 bg-white px-4 py-3 dark:border-[#3D2227] dark:bg-[#14090B]">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0F172A]/65 tabular-nums-mono dark:text-slate-300">
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
                 Formato PNG:
               </span>
               <div
                 role="group"
                 aria-label="Formato de placa PNG"
-                className="inline-flex flex-wrap border-[1.5px] border-[#0A192F] bg-[#F4F6F8] dark:border-[#38BDF8]/50 dark:bg-[#0F1E36]"
+                className="inline-flex flex-wrap border-[1.5px] border-[#1A0B0D] bg-[#F4F6F8] dark:border-[var(--cs-accent-border)] dark:bg-[#241216]"
               >
                 {FORMAT_LIST.map((item, idx) => {
                   const isActive = format === item.id;
@@ -1037,14 +1046,14 @@ export function PreviewExportStep({
                       aria-pressed={isActive}
                       className={`inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition tabular-nums-mono ${
                         idx > 0
-                          ? 'border-l-[1.5px] border-[#0A192F] dark:border-[#38BDF8]/40'
+                          ? 'border-l-[1.5px] border-[#1A0B0D] dark:border-[var(--cs-accent-border)]'
                           : ''
                       } ${
                         isActive
                           ? item.id === 'whatsapp'
-                            ? 'bg-[#22C55E] text-[#0A192F]'
-                            : 'bg-[#38BDF8] text-[#0A192F]'
-                          : 'text-[#0A192F]/75 hover:bg-white dark:text-slate-300 dark:hover:bg-[#172B4D] dark:hover:text-white'
+                            ? 'bg-[#22C55E] text-[#1A0B0D]'
+                            : 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                          : 'text-[#1A0B0D]/75 hover:bg-white dark:text-slate-300 dark:hover:bg-[#311A1F] dark:hover:text-white'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -1056,7 +1065,7 @@ export function PreviewExportStep({
               </div>
             </div>
 
-            <span className="text-[11px] font-semibold tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+            <span className="text-[11px] font-semibold tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
               {format === 'whatsapp'
                 ? 'Ideal para chats y grupos de WhatsApp'
                 : format === 'ig-feed'
@@ -1081,10 +1090,10 @@ export function PreviewExportStep({
               return (
                 <article
                   key={slide.id}
-                  className={`flex min-w-0 flex-col border-[1.5px] bg-white p-4 dark:bg-[#0F1E36] ${
+                  className={`flex min-w-0 flex-col border-[1.5px] bg-white p-4 dark:bg-[#241216] ${
                     isEditing
-                      ? 'border-[#38BDF8] ring-2 ring-[#38BDF8]/40'
-                      : 'border-[#0A192F]/25 dark:border-slate-700'
+                      ? 'border-[var(--cs-accent)] ring-2 ring-[var(--cs-accent-border)]'
+                      : 'border-[#1A0B0D]/25 dark:border-[#3D2227]'
                   }`}
                 >
                   <ScaledBox
@@ -1102,13 +1111,14 @@ export function PreviewExportStep({
                       stats={stats}
                       theme={theme}
                       format={format}
+                      appAccent={appAccent}
                     />
                   </ScaledBox>
 
                   <div className="mt-4 flex flex-1 flex-col justify-between gap-3">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="truncate text-sm font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                        <h4 className="truncate text-sm font-extrabold uppercase text-[#1A0B0D] dark:text-[#F8FAFC]">
                           Placa {slideIdx + 1} · {slide.title}
                         </h4>
                         <button
@@ -1118,8 +1128,8 @@ export function PreviewExportStep({
                           }
                           className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border px-2 py-1 text-[10px] font-extrabold uppercase tracking-wider transition tabular-nums-mono ${
                             isEditing
-                              ? 'border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]'
-                              : 'border-[#0A192F]/30 bg-[#F4F6F8] text-[#0A192F] hover:border-[#0A192F] dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]'
+                              ? 'border-[#1A0B0D] bg-[var(--cs-accent)] text-[var(--cs-accent-text)] dark:border-[var(--cs-accent)]'
+                              : 'border-[#1A0B0D]/30 bg-[#F4F6F8] text-[#1A0B0D] hover:border-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-slate-200 dark:hover:border-[var(--cs-accent)]'
                           }`}
                         >
                           <SlidersHorizontal className="h-3 w-3" />
@@ -1128,7 +1138,7 @@ export function PreviewExportStep({
                       </div>
 
                       <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-bold tracking-wider tabular-nums-mono">
-                        <span className="text-[#0F172A]/60 dark:text-slate-400">
+                        <span className="text-[#2A1518]/60 dark:text-slate-400">
                           {slide.blocks.length}{' '}
                           {slide.blocks.length === 1 ? 'BLOQUE' : 'BLOQUES'} ·{' '}
                           {spec.width}×{spec.height}
@@ -1147,7 +1157,7 @@ export function PreviewExportStep({
 
                     {/* Inline Dynamic Slide Editor */}
                     {isEditing && (
-                      <div className="space-y-3 border-[1.5px] border-[#38BDF8]/60 bg-[#F4F6F8] p-3 dark:bg-[#091426]">
+                      <div className="space-y-3 border-[1.5px] border-[var(--cs-accent-border)] bg-[#F4F6F8] p-3 dark:bg-[#14090B]">
                         {/* Title + Duplicate/Delete */}
                         <div className="space-y-2">
                           <div className="flex items-center gap-1.5">
@@ -1165,13 +1175,13 @@ export function PreviewExportStep({
                                 }));
                               }}
                               placeholder="Título de la placa"
-                              className="min-w-0 flex-1 border border-[#0A192F]/30 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-[#F8FAFC]"
+                              className="min-w-0 flex-1 border border-[#1A0B0D]/30 bg-white px-2.5 py-1.5 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-[#F8FAFC]"
                             />
                             <button
                               type="button"
                               onClick={() => handleDuplicateSlide(slide)}
                               title="Duplicar placa"
-                              className="inline-flex cursor-pointer items-center justify-center border border-[#0A192F]/30 bg-white p-1.5 text-[#0A192F] transition hover:border-[#38BDF8] hover:text-[#38BDF8] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+                              className="inline-flex cursor-pointer items-center justify-center border border-[#1A0B0D]/30 bg-white p-1.5 text-[#1A0B0D] transition hover:border-[var(--cs-accent)] hover:text-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200"
                             >
                               <Copy className="h-3.5 w-3.5" />
                             </button>
@@ -1189,7 +1199,7 @@ export function PreviewExportStep({
                           {/* Vertical Capacity Bar */}
                           <div>
                             <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider tabular-nums-mono">
-                              <span className="text-[#0F172A]/65 dark:text-slate-400">
+                              <span className="text-[#2A1518]/65 dark:text-slate-400">
                                 Espacio vertical ({spec.ratioLabel})
                               </span>
                               <span
@@ -1202,7 +1212,7 @@ export function PreviewExportStep({
                                 {usagePct}% {isOver ? '· Ajustado' : '· OK'}
                               </span>
                             </div>
-                            <div className="h-2 w-full overflow-hidden border border-[#0A192F]/20 bg-white dark:border-slate-700 dark:bg-[#0F1E36]">
+                            <div className="h-2 w-full overflow-hidden border border-[#1A0B0D]/20 bg-white dark:border-[#3D2227] dark:bg-[#241216]">
                               <div
                                 className={`h-full transition-all ${
                                   isOver ? 'bg-amber-500' : 'bg-[#22C55E]'
@@ -1217,12 +1227,12 @@ export function PreviewExportStep({
 
                         {/* Active Blocks List (Drag & Drop + Up/Down) */}
                         <div className="space-y-1.5">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
                             Bloques activos (arrastrá para reordenar)
                           </div>
 
                           {slide.blocks.length === 0 ? (
-                            <p className="border border-dashed border-[#0A192F]/25 py-2.5 text-center text-[11px] font-medium text-[#0F172A]/55 dark:border-slate-700 dark:text-slate-400">
+                            <p className="border border-dashed border-[#1A0B0D]/25 py-2.5 text-center text-[11px] font-medium text-[#2A1518]/55 dark:border-[#3D2227] dark:text-slate-400">
                               Agregá uno o más bloques abajo.
                             </p>
                           ) : (
@@ -1264,16 +1274,16 @@ export function PreviewExportStep({
                                     setDragState(null);
                                     setDragOverIndex(null);
                                   }}
-                                  className={`border bg-white p-2 dark:bg-[#0F1E36] ${
+                                  className={`border bg-white p-2 dark:bg-[#241216] ${
                                     isDropTarget
-                                      ? 'border-[#38BDF8] ring-1 ring-[#38BDF8]'
-                                      : 'border-[#0A192F]/25 dark:border-slate-700'
+                                      ? 'border-[var(--cs-accent)] ring-1 ring-[var(--cs-accent)]'
+                                      : 'border-[#1A0B0D]/25 dark:border-[#3D2227]'
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-1.5">
                                     <div className="flex min-w-0 cursor-grab items-center gap-1.5 active:cursor-grabbing">
-                                      <GripVertical className="h-3.5 w-3.5 shrink-0 text-[#0A192F]/45 dark:text-slate-400" />
-                                      <span className="truncate text-[11px] font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                                      <GripVertical className="h-3.5 w-3.5 shrink-0 text-[#1A0B0D]/45 dark:text-slate-400" />
+                                      <span className="truncate text-[11px] font-extrabold uppercase text-[#1A0B0D] dark:text-[#F8FAFC]">
                                         {meta.label}
                                       </span>
                                     </div>
@@ -1289,7 +1299,7 @@ export function PreviewExportStep({
                                           )
                                         }
                                         title="Subir bloque"
-                                        className="cursor-pointer p-1 text-[#0A192F]/70 hover:text-[#38BDF8] disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300"
+                                        className="cursor-pointer p-1 text-[#1A0B0D]/70 hover:text-[var(--cs-accent)] disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300"
                                       >
                                         <ArrowUp className="h-3 w-3" />
                                       </button>
@@ -1306,7 +1316,7 @@ export function PreviewExportStep({
                                           )
                                         }
                                         title="Bajar bloque"
-                                        className="cursor-pointer p-1 text-[#0A192F]/70 hover:text-[#38BDF8] disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300"
+                                        className="cursor-pointer p-1 text-[#1A0B0D]/70 hover:text-[var(--cs-accent)] disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-300"
                                       >
                                         <ArrowDown className="h-3 w-3" />
                                       </button>
@@ -1325,7 +1335,7 @@ export function PreviewExportStep({
 
                                   {/* Per-block inline options */}
                                   {block.type === 'kpis' && (
-                                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[#0A192F]/10 pt-2 dark:border-slate-700/80">
+                                    <div className="mt-2 flex flex-wrap gap-1 border-t border-[#1A0B0D]/10 pt-2 dark:border-[#3D2227]">
                                       {KPI_OPTIONS.map((opt) => {
                                         const active = (
                                           block.kpiKeys ?? []
@@ -1343,8 +1353,8 @@ export function PreviewExportStep({
                                             }
                                             className={`cursor-pointer border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider transition tabular-nums-mono ${
                                               active
-                                                ? 'border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]'
-                                                : 'border-[#0A192F]/20 bg-[#F4F6F8] text-[#0F172A]/60 hover:border-[#0A192F] dark:border-slate-600 dark:bg-[#091426] dark:text-slate-400'
+                                                ? 'border-[#1A0B0D] bg-[var(--cs-accent)] text-[var(--cs-accent-text)] dark:border-[var(--cs-accent)]'
+                                                : 'border-[#1A0B0D]/20 bg-[#F4F6F8] text-[#2A1518]/60 hover:border-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-slate-400'
                                             }`}
                                           >
                                             {opt.shortLabel}
@@ -1355,7 +1365,7 @@ export function PreviewExportStep({
                                   )}
 
                                   {block.type === 'quartersChart' && (
-                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#0A192F]/10 pt-2 dark:border-slate-700/80">
+                                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#1A0B0D]/10 pt-2 dark:border-[#3D2227]">
                                       <select
                                         value={block.chartSeries ?? 'entries'}
                                         onChange={(e) =>
@@ -1364,7 +1374,7 @@ export function PreviewExportStep({
                                               .value as ChartSeriesKey,
                                           })
                                         }
-                                        className="min-w-0 flex-1 cursor-pointer border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#0A192F] outline-none dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                                        className="min-w-0 flex-1 cursor-pointer border border-[#1A0B0D]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#1A0B0D] outline-none dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                                       >
                                         {CHART_SERIES_OPTIONS.map((opt) => (
                                           <option key={opt.key} value={opt.key}>
@@ -1372,7 +1382,7 @@ export function PreviewExportStep({
                                           </option>
                                         ))}
                                       </select>
-                                      <label className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#0F172A]/75 dark:text-slate-300">
+                                      <label className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#2A1518]/75 dark:text-slate-300">
                                         <input
                                           type="checkbox"
                                           checked={
@@ -1388,7 +1398,7 @@ export function PreviewExportStep({
                                               }
                                             )
                                           }
-                                          className="accent-[#38BDF8]"
+                                          className="accent-[var(--cs-accent)]"
                                         />
                                         Parciales
                                       </label>
@@ -1396,7 +1406,7 @@ export function PreviewExportStep({
                                   )}
 
                                   {block.type === 'tacticalList' && (
-                                    <div className="mt-2 border-t border-[#0A192F]/10 pt-2 dark:border-slate-700/80">
+                                    <div className="mt-2 border-t border-[#1A0B0D]/10 pt-2 dark:border-[#3D2227]">
                                       <select
                                         value={
                                           block.tacticalField ?? 'executions'
@@ -1407,7 +1417,7 @@ export function PreviewExportStep({
                                               .value as TacticalFieldKey,
                                           })
                                         }
-                                        className="w-full cursor-pointer border border-[#0A192F]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#0A192F] outline-none dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                                        className="w-full cursor-pointer border border-[#1A0B0D]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#1A0B0D] outline-none dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                                       >
                                         {TACTICAL_FIELD_OPTIONS.map((opt) => (
                                           <option key={opt.key} value={opt.key}>
@@ -1425,7 +1435,7 @@ export function PreviewExportStep({
 
                         {/* Add Block Chips */}
                         <div>
-                          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+                          <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
                             + Agregar bloque
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -1437,9 +1447,9 @@ export function PreviewExportStep({
                                   handleAddBlock(slide.id, item.type)
                                 }
                                 title={item.description}
-                                className="inline-flex cursor-pointer items-center gap-1 border border-[#0A192F]/25 bg-white px-2 py-1 text-[10px] font-bold text-[#0A192F] transition hover:border-[#38BDF8] hover:bg-[#38BDF8]/15 dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                                className="inline-flex cursor-pointer items-center gap-1 border border-[#1A0B0D]/25 bg-white px-2 py-1 text-[10px] font-bold text-[#1A0B0D] transition hover:border-[var(--cs-accent)] hover:bg-[var(--cs-accent-soft-strong)] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200 dark:hover:border-[var(--cs-accent)]"
                               >
-                                <Plus className="h-2.5 w-2.5 text-[#38BDF8]" />
+                                <Plus className="h-2.5 w-2.5 text-[var(--cs-accent)]" />
                                 {item.shortLabel}
                               </button>
                             ))}
@@ -1456,7 +1466,7 @@ export function PreviewExportStep({
                         onClick={() =>
                           handleSlideAction(slide, slideIdx, 'share')
                         }
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#0A192F] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#0A192F]"
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#1A0B0D] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E] dark:hover:bg-white dark:hover:text-[#1A0B0D]"
                       >
                         {isSharing ? (
                           <>
@@ -1483,7 +1493,7 @@ export function PreviewExportStep({
                           onClick={() =>
                             handleSlideAction(slide, slideIdx, 'copy')
                           }
-                          className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#0A192F]/35 bg-[#F4F6F8] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#0A192F] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-[#091426] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+                          className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#1A0B0D]/35 bg-[#F4F6F8] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:border-[#1A0B0D] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-slate-200 dark:hover:border-[var(--cs-accent)]"
                         >
                           {isCopying ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1501,7 +1511,7 @@ export function PreviewExportStep({
                           onClick={() =>
                             handleSlideAction(slide, slideIdx, 'download')
                           }
-                          className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#0A192F] bg-[#0A192F] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[#38BDF8] hover:text-[#0A192F] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#38BDF8] dark:bg-[#38BDF8] dark:text-[#0A192F] dark:hover:bg-white"
+                          className="inline-flex cursor-pointer items-center justify-center gap-1.5 border-[1.5px] border-[#1A0B0D] bg-[#1A0B0D] px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-[var(--cs-accent)] hover:text-[var(--cs-accent-text)] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--cs-accent)] dark:bg-[var(--cs-accent)] dark:text-[var(--cs-accent-text)] dark:hover:bg-white"
                         >
                           {isDownloading ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1533,6 +1543,7 @@ export function PreviewExportStep({
             stats={stats}
             theme={theme}
             totalPages={totalPdfPages}
+            appAccent={appAccent}
           />
         </div>
         <div ref={pdfPage2Ref} className="h-[1123px] w-[794px]">
@@ -1541,6 +1552,7 @@ export function PreviewExportStep({
             stats={stats}
             theme={theme}
             totalPages={totalPdfPages}
+            appAccent={appAccent}
           />
         </div>
         {hasTacticalBreakdown && (
@@ -1550,6 +1562,7 @@ export function PreviewExportStep({
               stats={stats}
               theme={theme}
               totalPages={totalPdfPages}
+              appAccent={appAccent}
             />
           </div>
         )}
@@ -1574,6 +1587,7 @@ export function PreviewExportStep({
               stats={stats}
               theme={theme}
               format={format}
+              appAccent={appAccent}
             />
           </div>
         ))}

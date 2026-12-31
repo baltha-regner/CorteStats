@@ -286,25 +286,25 @@ export function VideoCatPublishModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06101F]/70 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#120709]/75 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label="Sincronizar con VideoCAT"
     >
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto border-2 border-[#0A192F] bg-[#F8FAFC] shadow-[6px_6px_0px_#0A192F] dark:border-[#38BDF8]/65 dark:bg-[#0A192F] dark:shadow-[6px_6px_0px_#020617]">
+      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto border-2 border-[#1A0B0D] bg-[#F8FAFC] shadow-[6px_6px_0px_#1A0B0D] dark:border-[var(--cs-accent-border)] dark:bg-[#1B0C0F] dark:shadow-[6px_6px_0px_#080304]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b-[1.5px] border-[#0A192F] bg-[#F4F6F8] px-5 py-3.5 dark:border-[#38BDF8]/35 dark:bg-[#0D203B]">
+        <div className="flex items-center justify-between border-b-[1.5px] border-[#1A0B0D] bg-[#F4F6F8] px-5 py-3.5 dark:border-[var(--cs-accent-border)] dark:bg-[#241216]">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center border-[1.5px] border-[#0A192F] bg-[#38BDF8] text-[#0A192F] dark:border-[#38BDF8]">
+            <span className="inline-flex h-8 w-8 items-center justify-center border-[1.5px] border-[#1A0B0D] bg-[var(--cs-accent)] text-[var(--cs-accent-text)] dark:border-[var(--cs-accent)]">
               <Cloud className="h-4 w-4" />
             </span>
             <div>
-              <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#0A192F] dark:text-[#F8FAFC]">
+              <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#1A0B0D] dark:text-[#F8FAFC]">
                 {mode === 'auth'
                   ? 'Cuenta Admin VideoCAT'
                   : 'Guardar en Base VideoCAT'}
               </h3>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-300">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-300">
                 FIRESTORE: {firebaseProjectId ?? 'NO CONFIGURADO'} ·{' '}
                 {VIDEOCAT_SYNC_BUILD}
               </p>
@@ -314,7 +314,7 @@ export function VideoCatPublishModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="cursor-pointer border border-[#0A192F]/30 bg-white p-1.5 text-[#0A192F] transition hover:border-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200 dark:hover:border-[#38BDF8]"
+            className="cursor-pointer border border-[#1A0B0D]/30 bg-white p-1.5 text-[#1A0B0D] transition hover:border-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200 dark:hover:border-[var(--cs-accent)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -322,7 +322,7 @@ export function VideoCatPublishModal({
 
         <div className="space-y-4 p-5">
           {!isFirebaseConfigured ? (
-            <div className="flex items-start gap-2.5 border-[1.5px] border-amber-500 bg-amber-500/12 p-4 text-xs font-semibold text-[#0A192F] dark:text-amber-100">
+            <div className="flex items-start gap-2.5 border-[1.5px] border-amber-500 bg-amber-500/12 p-4 text-xs font-semibold text-[#1A0B0D] dark:text-amber-100">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
               <div className="space-y-1">
                 <p>Firebase todavía no está configurado en este entorno.</p>
@@ -334,14 +334,14 @@ export function VideoCatPublishModal({
               </div>
             </div>
           ) : authState.loading ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold uppercase tracking-wider text-[#0F172A]/70 dark:text-slate-300">
-              <Loader2 className="h-4 w-4 animate-spin text-[#38BDF8]" />
+            <div className="flex items-center justify-center gap-2 py-8 text-xs font-bold uppercase tracking-wider text-[#2A1518]/70 dark:text-slate-300">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--cs-accent)]" />
               Verificando sesión...
             </div>
           ) : !authState.user || !authState.isAdmin ? (
             <div className="space-y-4">
               {authState.user && !authState.isAdmin && (
-                <div className="flex items-start justify-between gap-3 border-[1.5px] border-[#EF4444] bg-[#EF4444]/10 p-3 text-xs text-[#0A192F] dark:text-red-100">
+                <div className="flex items-start justify-between gap-3 border-[1.5px] border-[#EF4444] bg-[#EF4444]/10 p-3 text-xs text-[#1A0B0D] dark:text-red-100">
                   <div className="flex items-start gap-2">
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
                     <span>
@@ -353,15 +353,15 @@ export function VideoCatPublishModal({
                   <button
                     type="button"
                     onClick={() => void signOutVideoCat()}
-                    className="shrink-0 cursor-pointer border border-[#EF4444]/50 bg-white px-2 py-1 text-[10px] font-bold uppercase text-[#EF4444] dark:bg-[#0F1E36]"
+                    className="shrink-0 cursor-pointer border border-[#EF4444]/50 bg-white px-2 py-1 text-[10px] font-bold uppercase text-[#EF4444] dark:bg-[#241216]"
                   >
                     Salir
                   </button>
                 </div>
               )}
 
-              <div className="flex items-start gap-2.5 border border-[#0A192F]/20 bg-white p-3 text-xs text-[#0F172A]/75 dark:border-slate-700 dark:bg-[#0F1E36] dark:text-slate-300">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#38BDF8]" />
+              <div className="flex items-start gap-2.5 border border-[#1A0B0D]/20 bg-white p-3 text-xs text-[#2A1518]/75 dark:border-[#3D2227] dark:bg-[#241216] dark:text-slate-300">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cs-accent)]" />
                 <span>
                   La lectura de partidos es pública. Para{' '}
                   <strong>crear, actualizar o eliminar</strong> partidos en la
@@ -372,7 +372,7 @@ export function VideoCatPublishModal({
 
               <form onSubmit={handleLoginSubmit} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#0A192F] dark:text-slate-200">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#1A0B0D] dark:text-slate-200">
                     Correo electrónico
                   </label>
                   <input
@@ -381,11 +381,11 @@ export function VideoCatPublishModal({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="admin@talleres.com"
-                    className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-xs font-semibold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-xs font-semibold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#0A192F] dark:text-slate-200">
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#1A0B0D] dark:text-slate-200">
                     Contraseña
                   </label>
                   <input
@@ -394,12 +394,12 @@ export function VideoCatPublishModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full border-[1.5px] border-[#0A192F]/35 bg-white px-3 py-2 text-xs font-semibold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/35 bg-white px-3 py-2 text-xs font-semibold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 {authError && (
-                  <div className="flex items-center gap-2 border border-[#EF4444] bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#0A192F] dark:text-red-100">
+                  <div className="flex items-center gap-2 border border-[#EF4444] bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#1A0B0D] dark:text-red-100">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#EF4444]" />
                     {authError}
                   </div>
@@ -408,7 +408,7 @@ export function VideoCatPublishModal({
                 <button
                   type="submit"
                   disabled={authBusy}
-                  className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#0A192F] bg-[#38BDF8] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#38BDF8]"
+                  className="flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-[#1A0B0D] bg-[var(--cs-accent)] px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[var(--cs-accent)]"
                 >
                   {authBusy ? (
                     <>
@@ -427,10 +427,10 @@ export function VideoCatPublishModal({
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-5 w-5 text-[#22C55E]" />
                   <div>
-                    <p className="text-xs font-extrabold uppercase text-[#0A192F] dark:text-[#F8FAFC]">
+                    <p className="text-xs font-extrabold uppercase text-[#1A0B0D] dark:text-[#F8FAFC]">
                       Sesión Admin activa
                     </p>
-                    <p className="text-xs text-[#0F172A]/75 dark:text-slate-300">
+                    <p className="text-xs text-[#2A1518]/75 dark:text-slate-300">
                       {authState.user.email}
                     </p>
                   </div>
@@ -438,13 +438,13 @@ export function VideoCatPublishModal({
                 <button
                   type="button"
                   onClick={() => void signOutVideoCat()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 border border-[#0A192F]/35 bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0A192F] transition hover:border-[#EF4444] hover:text-[#EF4444] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+                  className="inline-flex cursor-pointer items-center gap-1.5 border border-[#1A0B0D]/35 bg-white px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#1A0B0D] transition hover:border-[#EF4444] hover:text-[#EF4444] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Cerrar sesión
                 </button>
               </div>
-              <p className="text-xs text-[#0F172A]/65 dark:text-slate-300">
+              <p className="text-xs text-[#2A1518]/65 dark:text-slate-300">
                 Ya podés crear, actualizar o eliminar partidos directamente en
                 la base compartida con VideoCAT.
               </p>
@@ -452,28 +452,28 @@ export function VideoCatPublishModal({
           ) : (
             <form onSubmit={handlePublishSubmit} className="space-y-4">
               {/* Session status strip */}
-              <div className="flex items-center justify-between gap-2 border border-[#0A192F]/15 bg-white px-3 py-1.5 text-[11px] dark:border-slate-700 dark:bg-[#0F1E36]">
-                <span className="truncate font-semibold text-[#0F172A]/75 tabular-nums-mono dark:text-slate-300">
-                  Admin: <strong className="text-[#0A192F] dark:text-[#F8FAFC]">{authState.user.email}</strong>
+              <div className="flex items-center justify-between gap-2 border border-[#1A0B0D]/15 bg-white px-3 py-1.5 text-[11px] dark:border-[#3D2227] dark:bg-[#241216]">
+                <span className="truncate font-semibold text-[#2A1518]/75 tabular-nums-mono dark:text-slate-300">
+                  Admin: <strong className="text-[#1A0B0D] dark:text-[#F8FAFC]">{authState.user.email}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={() => void signOutVideoCat()}
-                  className="shrink-0 cursor-pointer text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 underline hover:text-[#EF4444] dark:text-slate-400"
+                  className="shrink-0 cursor-pointer text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/60 underline hover:text-[#EF4444] dark:text-slate-400"
                 >
                   Cambiar cuenta
                 </button>
               </div>
 
               {/* New vs Update Toggle */}
-              <div className="grid grid-cols-2 border-[1.5px] border-[#0A192F] bg-[#F4F6F8] dark:border-[#38BDF8]/55 dark:bg-[#091426]">
+              <div className="grid grid-cols-2 border-[1.5px] border-[#1A0B0D] bg-[#F4F6F8] dark:border-[var(--cs-accent-border)] dark:bg-[#14090B]">
                 <button
                   type="button"
                   onClick={() => setPublishMode('new')}
                   className={`cursor-pointer px-3 py-2 text-xs font-extrabold uppercase tracking-wider transition ${
                     publishMode === 'new'
-                      ? 'bg-[#38BDF8] text-[#0A192F]'
-                      : 'text-[#0A192F]/70 hover:bg-white dark:text-slate-300 dark:hover:bg-[#0F1E36]'
+                      ? 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                      : 'text-[#1A0B0D]/70 hover:bg-white dark:text-slate-300 dark:hover:bg-[#2D171C]'
                   }`}
                 >
                   Crear partido nuevo
@@ -487,10 +487,10 @@ export function VideoCatPublishModal({
                       handleSelectExisting(existingMatches[0].id);
                     }
                   }}
-                  className={`cursor-pointer border-l-[1.5px] border-[#0A192F] px-3 py-2 text-xs font-extrabold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#38BDF8]/45 ${
+                  className={`cursor-pointer border-l-[1.5px] border-[#1A0B0D] px-3 py-2 text-xs font-extrabold uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-40 dark:border-[var(--cs-accent-border)] ${
                     publishMode === 'update'
-                      ? 'bg-[#38BDF8] text-[#0A192F]'
-                      : 'text-[#0A192F]/70 hover:bg-white dark:text-slate-300 dark:hover:bg-[#0F1E36]'
+                      ? 'bg-[var(--cs-accent)] text-[var(--cs-accent-text)]'
+                      : 'text-[#1A0B0D]/70 hover:bg-white dark:text-slate-300 dark:hover:bg-[#2D171C]'
                   }`}
                 >
                   Actualizar existente ({existingMatches.length})
@@ -498,14 +498,14 @@ export function VideoCatPublishModal({
               </div>
 
               {publishMode === 'update' && (
-                <div className="space-y-1.5 border border-[#38BDF8]/60 bg-[#38BDF8]/10 p-3">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0A192F] dark:text-slate-200">
+                <div className="space-y-1.5 border border-[var(--cs-accent-border)] bg-[var(--cs-accent-soft)] p-3">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D] dark:text-slate-200">
                     Partido destino en VideoCAT
                   </label>
                   <select
                     value={selectedExistingId}
                     onChange={(e) => handleSelectExisting(e.target.value)}
-                    className="w-full cursor-pointer border border-[#0A192F]/30 bg-white px-2.5 py-1.5 text-xs font-bold text-[#0A192F] outline-none dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full cursor-pointer border border-[#1A0B0D]/30 bg-white px-2.5 py-1.5 text-xs font-bold text-[#1A0B0D] outline-none dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   >
                     {existingMatches.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -514,7 +514,7 @@ export function VideoCatPublishModal({
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] font-medium text-[#0F172A]/75 dark:text-slate-300">
+                  <p className="text-[11px] font-medium text-[#2A1518]/75 dark:text-slate-300">
                     Se actualizan marcador, cuartos y estadísticas,{' '}
                     <strong>preservando video, clips y notas</strong> cargadas
                     en VideoCAT.
@@ -525,13 +525,13 @@ export function VideoCatPublishModal({
               {/* Fields Grid */}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Equipo / Categoría CAT
                   </label>
                   <select
                     value={teamId}
                     onChange={(e) => setTeamId(e.target.value)}
-                    className="w-full cursor-pointer border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full cursor-pointer border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   >
                     {teams.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -542,43 +542,43 @@ export function VideoCatPublishModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Rival
                   </label>
                   <input
                     type="text"
                     value={opponent}
                     onChange={(e) => setOpponent(e.target.value)}
-                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Fecha del partido
                   </label>
                   <input
                     type="date"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none tabular-nums-mono focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none tabular-nums-mono focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Torneo
                   </label>
                   <input
                     type="text"
                     value={tournament}
                     onChange={(e) => setTournament(e.target.value)}
-                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Ronda / Fecha N°
                   </label>
                   <input
@@ -586,12 +586,12 @@ export function VideoCatPublishModal({
                     value={round}
                     onChange={(e) => setRound(e.target.value)}
                     placeholder="Fecha 12"
-                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Condición
                   </label>
                   <select
@@ -599,7 +599,7 @@ export function VideoCatPublishModal({
                     onChange={(e) =>
                       setVenueType(e.target.value as VideoCatVenueType)
                     }
-                    className="w-full cursor-pointer border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full cursor-pointer border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   >
                     <option value="Local">Local</option>
                     <option value="Visitante">Visitante</option>
@@ -608,7 +608,7 @@ export function VideoCatPublishModal({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Cancha (opcional)
                   </label>
                   <input
@@ -616,12 +616,12 @@ export function VideoCatPublishModal({
                     value={venue}
                     onChange={(e) => setVenue(e.target.value)}
                     placeholder="Cancha Sintética CAT"
-                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-bold text-[#1A0B0D] outline-none focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#0A192F]/80 dark:text-slate-300">
+                  <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D]/80 dark:text-slate-300">
                     Enlace de video YouTube (opcional)
                   </label>
                   <input
@@ -629,49 +629,49 @@ export function VideoCatPublishModal({
                     value={youtubeUrl}
                     onChange={(e) => setYoutubeUrl(e.target.value)}
                     placeholder="https://www.youtube.com/watch?v=... o ID de video"
-                    className="w-full border-[1.5px] border-[#0A192F]/30 bg-white px-3 py-2 text-xs font-semibold text-[#0A192F] outline-none tabular-nums-mono focus:border-[#38BDF8] dark:border-slate-600 dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    className="w-full border-[1.5px] border-[#1A0B0D]/30 bg-white px-3 py-2 text-xs font-semibold text-[#1A0B0D] outline-none tabular-nums-mono focus:border-[var(--cs-accent)] dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
                   />
                 </div>
               </div>
 
               {/* Stats preview strip */}
-              <div className="border-[1.5px] border-[#0A192F]/25 bg-white p-3 dark:border-slate-700 dark:bg-[#0F1E36]">
-                <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-400">
+              <div className="border-[1.5px] border-[#1A0B0D]/25 bg-white p-3 dark:border-[#3D2227] dark:bg-[#241216]">
+                <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/60 tabular-nums-mono dark:text-slate-400">
                   Datos a sincronizar (CAT vs Rival)
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold tabular-nums-mono sm:grid-cols-6">
-                  <div className="border border-[#0A192F]/15 bg-[#F4F6F8] py-1.5 dark:border-slate-700 dark:bg-[#091426]">
+                  <div className="border border-[#1A0B0D]/15 bg-[#F4F6F8] py-1.5 dark:border-[#3D2227] dark:bg-[#14090B]">
                     <div className="text-[9px] opacity-60">MARCADOR</div>
-                    <div className="text-[#38BDF8]">
+                    <div className="text-[var(--cs-accent)]">
                       {scoreA}–{scoreB}
                     </div>
                   </div>
-                  <div className="border border-[#0A192F]/15 bg-[#F4F6F8] py-1.5 dark:border-slate-700 dark:bg-[#091426]">
+                  <div className="border border-[#1A0B0D]/15 bg-[#F4F6F8] py-1.5 dark:border-[#3D2227] dark:bg-[#14090B]">
                     <div className="text-[9px] opacity-60">INGR.</div>
                     <div>
                       {stats.teamA.circleEntries}/{stats.teamB.circleEntries}
                     </div>
                   </div>
-                  <div className="border border-[#0A192F]/15 bg-[#F4F6F8] py-1.5 dark:border-slate-700 dark:bg-[#091426]">
+                  <div className="border border-[#1A0B0D]/15 bg-[#F4F6F8] py-1.5 dark:border-[#3D2227] dark:bg-[#14090B]">
                     <div className="text-[9px] opacity-60">TIROS</div>
                     <div>
                       {stats.teamA.shots}/{stats.teamB.shots}
                     </div>
                   </div>
-                  <div className="border border-[#0A192F]/15 bg-[#F4F6F8] py-1.5 dark:border-slate-700 dark:bg-[#091426]">
+                  <div className="border border-[#1A0B0D]/15 bg-[#F4F6F8] py-1.5 dark:border-[#3D2227] dark:bg-[#14090B]">
                     <div className="text-[9px] opacity-60">CC</div>
                     <div className="text-[#22C55E]">
                       {stats.teamA.penaltyCornerGoals}/
                       {stats.teamA.penaltyCorners}
                     </div>
                   </div>
-                  <div className="border border-[#0A192F]/15 bg-[#F4F6F8] py-1.5 dark:border-slate-700 dark:bg-[#091426]">
+                  <div className="border border-[#1A0B0D]/15 bg-[#F4F6F8] py-1.5 dark:border-[#3D2227] dark:bg-[#14090B]">
                     <div className="text-[9px] opacity-60">RECUP.</div>
                     <div>
                       {stats.teamA.recoveries}/{stats.teamB.recoveries}
                     </div>
                   </div>
-                  <div className="border border-[#0A192F]/15 bg-[#F4F6F8] py-1.5 dark:border-slate-700 dark:bg-[#091426]">
+                  <div className="border border-[#1A0B0D]/15 bg-[#F4F6F8] py-1.5 dark:border-[#3D2227] dark:bg-[#14090B]">
                     <div className="text-[9px] opacity-60">TARJ.</div>
                     <div className="text-[#EF4444]">
                       {stats.teamA.cards}/{stats.teamB.cards}
@@ -681,7 +681,7 @@ export function VideoCatPublishModal({
               </div>
 
               {saveError && (
-                <div className="space-y-2 border border-[#EF4444] bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#0A192F] dark:text-red-100">
+                <div className="space-y-2 border border-[#EF4444] bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#1A0B0D] dark:text-red-100">
                   <div className="flex items-start gap-2">
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EF4444]" />
                     <span>{saveError}</span>
@@ -704,7 +704,7 @@ export function VideoCatPublishModal({
                                 // Ignore clipboard errors
                               }
                             }}
-                            className="inline-flex cursor-pointer items-center gap-1 border border-[#0A192F]/30 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+                            className="inline-flex cursor-pointer items-center gap-1 border border-[#1A0B0D]/30 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200"
                           >
                             {copiedDebug ? (
                               <>
@@ -719,7 +719,7 @@ export function VideoCatPublishModal({
                             )}
                           </button>
                         </div>
-                        <pre className="max-h-48 overflow-auto border border-[#0A192F]/20 bg-white p-2 text-[10px] leading-snug text-[#0A192F] tabular-nums-mono dark:border-slate-700 dark:bg-[#091426] dark:text-slate-200">
+                        <pre className="max-h-48 overflow-auto border border-[#1A0B0D]/20 bg-white p-2 text-[10px] leading-snug text-[#1A0B0D] tabular-nums-mono dark:border-[#3D2227] dark:bg-[#14090B] dark:text-slate-200">
                           {lastDebugInfo}
                         </pre>
                       </div>
@@ -732,14 +732,14 @@ export function VideoCatPublishModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="cursor-pointer border-[1.5px] border-[#0A192F]/30 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+                  className="cursor-pointer border-[1.5px] border-[#1A0B0D]/30 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1A0B0D] dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-200"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#0A192F] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#0A192F] transition hover:bg-[#0A192F] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E]"
+                  className="inline-flex cursor-pointer items-center gap-2 border-2 border-[#1A0B0D] bg-[#22C55E] px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-[#1A0B0D] transition hover:bg-[#1A0B0D] hover:text-white disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#22C55E]"
                 >
                   {saving ? (
                     <>
