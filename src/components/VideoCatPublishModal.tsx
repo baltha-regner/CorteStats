@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Cloud,
   CloudUpload,
+  Copy,
   Loader2,
   Lock,
   LogOut,
@@ -13,11 +15,13 @@ import {
 import { firebaseProjectId, isFirebaseConfigured } from '../lib/firebase';
 import {
   buildVideoCatMatchPayload,
+  checkVideoCatAdmin,
   parseDisplayDateToIso,
   signInVideoCat,
   signOutVideoCat,
   translateFirestoreError,
   upsertVideoCatMatch,
+  VIDEOCAT_SYNC_BUILD,
   type VideoCatAuthState,
 } from '../services/videocatService';
 import type {
@@ -94,6 +98,8 @@ export function VideoCatPublishModal({
   const [youtubeUrl, setYoutubeUrl] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastDebugInfo, setLastDebugInfo] = useState<string | null>(null);
+  const [copiedDebug, setCopiedDebug] = useState(false);
   const wasOpenRef = useRef(false);
 
   const selectedExisting = useMemo(
@@ -110,6 +116,8 @@ export function VideoCatPublishModal({
 
     setAuthError(null);
     setSaveError(null);
+    setLastDebugInfo(null);
+    setCopiedDebug(false);
 
     const linked = activeVideoCatMatchId
       ? existingMatches.find((m) => m.id === activeVideoCatMatchId)
@@ -214,8 +222,11 @@ export function VideoCatPublishModal({
     }
 
     setSaving(true);
+    setLastDebugInfo(null);
+    setCopiedDebug(false);
+    let payload: VideoCatMatch | null = null;
     try {
-      const payload = buildVideoCatMatchPayload({
+      payload = buildVideoCatMatchPayload({
         metadata,
         stats,
         teamId,
@@ -233,6 +244,30 @@ export function VideoCatPublishModal({
     } catch (err) {
       console.error('[CorteStats -> VideoCAT]', err);
       setSaveError(translateFirestoreError(err));
+      const errCode =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      const errMessage = err instanceof Error ? err.message : String(err);
+      const adminsDocExists = authState.user?.uid
+        ? await checkVideoCatAdmin(authState.user.uid)
+        : false;
+      setLastDebugInfo(
+        JSON.stringify(
+          {
+            build: VIDEOCAT_SYNC_BUILD,
+            uid: authState.user?.uid ?? null,
+            email: authState.user?.email ?? null,
+            adminsDocExists,
+            errorCode: errCode || null,
+            errorMessage: errMessage,
+            docPath: payload ? `matches/${payload.id}` : null,
+            payload,
+          },
+          null,
+          2
+        )
+      );
     } finally {
       setSaving(false);
     }
@@ -270,7 +305,8 @@ export function VideoCatPublishModal({
                   : 'Guardar en Base VideoCAT'}
               </h3>
               <p className="text-[10px] font-semibold uppercase tracking-wider text-[#0F172A]/60 tabular-nums-mono dark:text-slate-300">
-                FIRESTORE: {firebaseProjectId ?? 'NO CONFIGURADO'}
+                FIRESTORE: {firebaseProjectId ?? 'NO CONFIGURADO'} ·{' '}
+                {VIDEOCAT_SYNC_BUILD}
               </p>
             </div>
           </div>
@@ -645,9 +681,50 @@ export function VideoCatPublishModal({
               </div>
 
               {saveError && (
-                <div className="flex items-start gap-2 border border-[#EF4444] bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#0A192F] dark:text-red-100">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EF4444]" />
-                  <span>{saveError}</span>
+                <div className="space-y-2 border border-[#EF4444] bg-[#EF4444]/10 px-3 py-2 text-xs font-semibold text-[#0A192F] dark:text-red-100">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#EF4444]" />
+                    <span>{saveError}</span>
+                  </div>
+                  {lastDebugInfo && (
+                    <details className="border-t border-[#EF4444]/25 pt-2 text-[11px] font-normal">
+                      <summary className="cursor-pointer font-bold uppercase tracking-wider text-[#EF4444] select-none">
+                        Ver detalle técnico para diagnóstico
+                      </summary>
+                      <div className="mt-2 space-y-1.5">
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(lastDebugInfo);
+                                setCopiedDebug(true);
+                                window.setTimeout(() => setCopiedDebug(false), 2000);
+                              } catch {
+                                // Ignore clipboard errors
+                              }
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 border border-[#0A192F]/30 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#0A192F] dark:border-slate-600 dark:bg-[#0F1E36] dark:text-slate-200"
+                          >
+                            {copiedDebug ? (
+                              <>
+                                <Check className="h-3 w-3 text-[#22C55E]" />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                Copiar diagnóstico
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <pre className="max-h-48 overflow-auto border border-[#0A192F]/20 bg-white p-2 text-[10px] leading-snug text-[#0A192F] tabular-nums-mono dark:border-slate-700 dark:bg-[#091426] dark:text-slate-200">
+                          {lastDebugInfo}
+                        </pre>
+                      </div>
+                    </details>
+                  )}
                 </div>
               )}
 

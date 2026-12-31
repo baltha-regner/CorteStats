@@ -34,6 +34,8 @@ const MATCHES_COLLECTION = 'matches';
 const TEAMS_COLLECTION = 'teams';
 const ADMINS_COLLECTION = 'admins';
 
+export const VIDEOCAT_SYNC_BUILD = 'v1.2.2';
+
 export const DEFAULT_VIDEOCAT_TEAMS: VideoCatTeam[] = [
   {
     id: 'primera-damas-blanca',
@@ -611,6 +613,10 @@ export function buildVideoCatMatchPayload(
     } else {
       delete preservedVideo.youtubeUrl;
     }
+  }
+  // Ensure `video` is never an empty map `{}` (matches VideoCAT MatchEditorPage)
+  if (!preservedVideo.label) {
+    preservedVideo.label = 'Cargado desde CorteStats';
   }
 
   // NOTE: `season` is intentionally omitted for compatibility with the currently
