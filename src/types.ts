@@ -201,6 +201,10 @@ export interface MatchMetadata {
   scoreA: number;
   scoreB: number;
   manualScoreOverride: boolean;
+  manualGoalsByQuarter?: {
+    teamA: [number, number, number, number];
+    teamB: [number, number, number, number];
+  };
   tournament: string;
   matchDate: string;
   footerHandle: string;

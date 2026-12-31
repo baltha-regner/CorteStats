@@ -23,10 +23,20 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-export function parseTimeToSeconds(value: string | number | undefined): number {
+export function parseTimeToSeconds(
+  value: string | number | undefined,
+  options?: { assumeMinutes?: boolean }
+): number {
   if (value === undefined || value === null) return 0;
+  const assumeMinutes = Boolean(options?.assumeMinutes);
+
   if (typeof value === 'number') {
     if (!Number.isFinite(value) || value < 0) return 0;
+    if (!assumeMinutes && value > 0 && value < 1) {
+      const asSeconds = value * 86400;
+      if (asSeconds <= 7200) return asSeconds;
+    }
+    if (assumeMinutes && value <= 120) return value * 60;
     return value > 10000 ? value / 1000 : value;
   }
 
@@ -41,6 +51,10 @@ export function parseTimeToSeconds(value: string | number | undefined): number {
         return parts[0] * 60 + parts[1];
       }
       if (parts.length === 3) {
+        // Spanish Excel often converts "24:30" (MM:SS) into "24:30:00" (HH:MM:00)
+        if (parts[0] >= 2 && parts[0] <= 75 && parts[2] === 0) {
+          return parts[0] * 60 + parts[1];
+        }
         return parts[0] * 3600 + parts[1] * 60 + parts[2];
       }
     }
@@ -56,66 +70,100 @@ export function parseTimeToSeconds(value: string | number | undefined): number {
   const numeric = Number(raw.replace(',', '.'));
   if (!Number.isFinite(numeric) || numeric < 0) return 0;
 
+  // Excel fractional day time (e.g. 0.020833 -> 30:00)
+  if (!assumeMinutes && numeric > 0 && numeric < 1) {
+    const asSeconds = numeric * 86400;
+    if (asSeconds <= 7200) return asSeconds;
+  }
+
+  if (assumeMinutes && numeric <= 120) {
+    return numeric * 60;
+  }
+
   // Milliseconds normalization (e.g. LongoMatch millisecond exports > 10000)
   return numeric > 10000 ? numeric / 1000 : numeric;
 }
 
-export function inferQuarter(
-  rawQuarter: string | undefined,
-  timeSeconds: number
-): Quarter {
-  if (rawQuarter) {
-    const norm = normalizeText(rawQuarter);
-    if (
-      norm === '1' ||
-      norm === 'q1' ||
-      norm === 'c1' ||
-      norm.includes('1er') ||
-      norm.includes('primer') ||
-      norm.includes('1st') ||
-      norm.includes('quarter 1') ||
-      norm.includes('cuarto 1')
-    ) {
-      return 1;
-    }
-    if (
-      norm === '2' ||
-      norm === 'q2' ||
-      norm === 'c2' ||
-      norm.includes('2do') ||
-      norm.includes('segun') ||
-      norm.includes('2nd') ||
-      norm.includes('quarter 2') ||
-      norm.includes('cuarto 2')
-    ) {
-      return 2;
-    }
-    if (
-      norm === '3' ||
-      norm === 'q3' ||
-      norm === 'c3' ||
-      norm.includes('3er') ||
-      norm.includes('tercer') ||
-      norm.includes('3rd') ||
-      norm.includes('quarter 3') ||
-      norm.includes('cuarto 3')
-    ) {
-      return 3;
-    }
-    if (
-      norm === '4' ||
-      norm === 'q4' ||
-      norm === 'c4' ||
-      norm.includes('4to') ||
-      norm.includes('cuart') ||
-      norm.includes('4th') ||
-      norm.includes('quarter 4') ||
-      norm.includes('cuarto 4')
-    ) {
-      if (norm !== 'cuarto') return 4;
-    }
+function extractQuarterFromText(
+  text: string | undefined,
+  allowLooseSingleDigit: boolean
+): Quarter | null {
+  if (!text) return null;
+  const norm = normalizeText(text);
+  if (!norm) return null;
+
+  if (allowLooseSingleDigit) {
+    if (norm === '1' || norm === 'i') return 1;
+    if (norm === '2' || norm === 'ii') return 2;
+    if (norm === '3' || norm === 'iii') return 3;
+    if (norm === '4' || norm === 'iv') return 4;
+  }
+
+  // Compact tokens: q1..q4, 1q..4q, c1..c4, 1c..4c, p1..p4, 1p..4p, t1..t4, 1t..4t
+  const compactMatch = norm.match(
+    /\b(?:([qcpt])\s*([1-4])|([1-4])\s*([qcpt]))\b/
+  );
+  if (compactMatch) {
+    const num = compactMatch[2] ?? compactMatch[3];
+    return Number(num) as Quarter;
+  }
+
+  // Explicit labeled phrases: cuarto 2, quarter 3, periodo 4, period 1
+  const phraseMatch = norm.match(
+    /\b(?:cuarto|quarter|periodo|period|parte)\s*([1-4])\b/
+  );
+  if (phraseMatch) {
+    return Number(phraseMatch[1]) as Quarter;
+  }
+
+  // Ordinals: 1er/1ro/primer/1st/1°, 2do/segun/2nd/2°, 3er/3ro/tercer/3rd/3°, 4to/4th/4°
+  if (
+    /\b(?:1er|1ro|primer(?:o)?|1st)\b/.test(norm) ||
+    /(?:^|\s)1\s*[°º]/.test(norm)
+  ) {
+    return 1;
+  }
+  if (
+    /\b(?:2do|segun(?:do)?|2nd)\b/.test(norm) ||
+    /(?:^|\s)2\s*[°º]/.test(norm)
+  ) {
+    return 2;
+  }
+  if (
+    /\b(?:3er|3ro|tercer(?:o)?|3rd)\b/.test(norm) ||
+    /(?:^|\s)3\s*[°º]/.test(norm)
+  ) {
+    return 3;
+  }
+  if (
+    /\b(?:4to|4th)\b/.test(norm) ||
+    /(?:^|\s)4\s*[°º]/.test(norm) ||
+    (allowLooseSingleDigit && norm.includes('cuart') && norm !== 'cuarto')
+  ) {
+    return 4;
+  }
+
+  if (allowLooseSingleDigit) {
     const digit = norm.match(/\b([1-4])\b/);
     if (digit) return Number(digit[1]) as Quarter;
+  }
+
+  return null;
+}
+
+export function inferQuarter(
+  rawQuarter: string | undefined,
+  timeSeconds: number,
+  fallbackTexts?: string[]
+): Quarter {
+  const fromCol = extractQuarterFromText(rawQuarter, true);
+  if (fromCol) return fromCol;
+
+  if (fallbackTexts && fallbackTexts.length > 0) {
+    for (const txt of fallbackTexts) {
+      const fromText = extractQuarterFromText(txt, false);
+      if (fromText) return fromText;
+    }
   }
 
   if (timeSeconds < 900) return 1;
@@ -247,6 +295,10 @@ export function autoDetectColumns(headers: string[]): ColumnMapping {
         'position',
         'minute',
         'minuto',
+        'mins',
+        'min',
+        'reloj',
+        'clock',
         'segundo',
       ],
       used
@@ -256,9 +308,16 @@ export function autoDetectColumns(headers: string[]): ColumnMapping {
   const quarter =
     findColumnKey(
       headers,
-      ['quarter', 'cuarto', 'period', 'periodo', 'q'],
+      ['quarter', 'cuarto', 'period', 'periodo', 'parte'],
       used
-    ) ?? '';
+    ) ??
+    headers
+      .filter((h) => !used.has(h))
+      .find((h) => {
+        const norm = normalizeText(h);
+        return norm === 'q' || norm === 'q1-q4' || norm === 'c';
+      }) ??
+    '';
 
   return {
     category,
@@ -374,6 +433,43 @@ function buildDatasetFromRows(
   const resolvedCategoryCol = columnMapping.category || headers[0];
   const events: RawEvent[] = [];
 
+  // Detect whether the time column stores match minutes (1..60) instead of seconds
+  let assumeMinutes = false;
+  if (columnMapping.time) {
+    const timeHeaderNorm = normalizeText(columnMapping.time);
+    const headerSaysMin =
+      timeHeaderNorm.includes('min') &&
+      !timeHeaderNorm.includes('seg') &&
+      !timeHeaderNorm.includes('sec');
+    if (headerSaysMin) {
+      assumeMinutes = true;
+    } else {
+      let hasColon = false;
+      let sawNumeric = false;
+      let sawAtLeastTwo = false;
+      let allInMinuteRange = true;
+      for (const row of rows) {
+        const v = (row[columnMapping.time] ?? '').trim();
+        if (!v) continue;
+        if (v.includes(':')) {
+          hasColon = true;
+          break;
+        }
+        const n = Number(v.replace(',', '.'));
+        if (!Number.isFinite(n) || n <= 0) continue;
+        sawNumeric = true;
+        if (n >= 2) sawAtLeastTwo = true;
+        if (n > 90) {
+          allInMinuteRange = false;
+          break;
+        }
+      }
+      if (!hasColon && sawNumeric && sawAtLeastTwo && allInMinuteRange) {
+        assumeMinutes = true;
+      }
+    }
+  }
+
   rows.forEach((row, index) => {
     const rawCategory = (row[resolvedCategoryCol] ?? '').trim();
     const execution = columnMapping.execution
@@ -402,14 +498,6 @@ function buildDatasetFromRows(
       }
     }
 
-    const timeSeconds = columnMapping.time
-      ? parseTimeToSeconds(row[columnMapping.time])
-      : index * 30;
-    const rawQuarter = columnMapping.quarter
-      ? row[columnMapping.quarter]
-      : undefined;
-    const quarter = inferQuarter(rawQuarter, timeSeconds);
-
     const descriptors: string[] = [];
     if (execution) descriptors.push(execution);
     if (outcome) descriptors.push(outcome);
@@ -426,6 +514,17 @@ function buildDatasetFromRows(
       }
       descriptors.push(...splitDescriptors(row[col]));
     }
+
+    const timeSeconds = columnMapping.time
+      ? parseTimeToSeconds(row[columnMapping.time], { assumeMinutes })
+      : index * 30;
+    const rawQuarter = columnMapping.quarter
+      ? row[columnMapping.quarter]
+      : undefined;
+    const quarter = inferQuarter(rawQuarter, timeSeconds, [
+      ...descriptors,
+      category,
+    ]);
 
     events.push({
       id: `${meta.format}-${index + 1}`,
@@ -740,7 +839,10 @@ export function parseXmlContent(
         }
       }
 
-      const quarter = inferQuarter(rawQuarter || undefined, timeSeconds);
+      const quarter = inferQuarter(rawQuarter || undefined, timeSeconds, [
+        ...descriptors,
+        category,
+      ]);
 
       events.push({
         id: `xml-${index + 1}`,
@@ -817,8 +919,6 @@ export function parseXmlContent(
       const rawQuarter =
         getAttrValue(node, ['quarter', 'cuarto', 'period', 'periodo', 'q']) ||
         getChildText(node, ['quarter', 'cuarto', 'period', 'periodo', 'q']);
-      const quarter = inferQuarter(rawQuarter || undefined, timeSeconds);
-
       const descRaw =
         getAttrValue(node, [
           'descriptors',
@@ -836,6 +936,11 @@ export function parseXmlContent(
           'detalle',
           'notes',
         ]);
+      const descriptors = splitDescriptors(descRaw);
+      const quarter = inferQuarter(rawQuarter || undefined, timeSeconds, [
+        ...descriptors,
+        category,
+      ]);
 
       events.push({
         id: `xml-${index + 1}`,
@@ -843,7 +948,7 @@ export function parseXmlContent(
         team,
         timeSeconds,
         quarter,
-        descriptors: splitDescriptors(descRaw),
+        descriptors,
       });
     });
   }

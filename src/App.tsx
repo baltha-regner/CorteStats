@@ -177,6 +177,7 @@ export function App() {
       tournament: metaOverrides?.tournament ?? prev.tournament,
       matchDate: metaOverrides?.matchDate ?? prev.matchDate,
       manualScoreOverride: false,
+      manualGoalsByQuarter: undefined,
     }));
   };
 
@@ -482,13 +483,41 @@ export function App() {
       teamBName: prev.teamAName,
       scoreA: prev.scoreB,
       scoreB: prev.scoreA,
+      manualGoalsByQuarter: prev.manualGoalsByQuarter
+        ? {
+            teamA: prev.manualGoalsByQuarter.teamB,
+            teamB: prev.manualGoalsByQuarter.teamA,
+          }
+        : undefined,
     }));
   };
 
   const stats = useMemo(() => {
     if (!dataset) return null;
-    return computeMatchStats(dataset.events, mapping, teamAssignment);
-  }, [dataset, mapping, teamAssignment]);
+    const computed = computeMatchStats(dataset.events, mapping, teamAssignment);
+    if (!metadata.manualGoalsByQuarter) return computed;
+    return {
+      ...computed,
+      teamA: {
+        ...computed.teamA,
+        goalsByQuarter: [...metadata.manualGoalsByQuarter.teamA] as [
+          number,
+          number,
+          number,
+          number,
+        ],
+      },
+      teamB: {
+        ...computed.teamB,
+        goalsByQuarter: [...metadata.manualGoalsByQuarter.teamB] as [
+          number,
+          number,
+          number,
+          number,
+        ],
+      },
+    };
+  }, [dataset, mapping, teamAssignment, metadata.manualGoalsByQuarter]);
 
   const scrollToStep = (id: string) => {
     document

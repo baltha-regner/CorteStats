@@ -204,6 +204,26 @@ export function parseMatchJson(jsonText: string): SavedMatchRecord {
       ? rawMeta.quartersMetric
       : 'entries';
 
+  const rawManualQ = rawMeta.manualGoalsByQuarter;
+  let manualGoalsByQuarter: MatchMetadata['manualGoalsByQuarter'];
+  if (rawManualQ && typeof rawManualQ === 'object') {
+    const mq = rawManualQ as Record<string, unknown>;
+    const toTuple = (val: unknown): [number, number, number, number] | null => {
+      if (!Array.isArray(val) || val.length !== 4) return null;
+      const nums = val.map((n) =>
+        typeof n === 'number' && Number.isFinite(n)
+          ? Math.max(0, Math.floor(n))
+          : 0
+      );
+      return [nums[0], nums[1], nums[2], nums[3]];
+    };
+    const qA = toTuple(mq.teamA);
+    const qB = toTuple(mq.teamB);
+    if (qA && qB) {
+      manualGoalsByQuarter = { teamA: qA, teamB: qB };
+    }
+  }
+
   const metadata: MatchMetadata = {
     teamAName:
       typeof rawMeta.teamAName === 'string' && rawMeta.teamAName.trim()
@@ -222,6 +242,7 @@ export function parseMatchJson(jsonText: string): SavedMatchRecord {
         ? rawMeta.scoreB
         : 0,
     manualScoreOverride: Boolean(rawMeta.manualScoreOverride),
+    manualGoalsByQuarter,
     tournament:
       typeof rawMeta.tournament === 'string'
         ? rawMeta.tournament

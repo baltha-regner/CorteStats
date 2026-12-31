@@ -287,6 +287,99 @@ export function ConfigStep({
           </label>
         </div>
 
+        {/* Manual Quarter-by-Quarter Goals Editor */}
+        <div className="border-[1.5px] border-[#0A192F]/20 bg-[#F4F6F8] p-4 dark:border-slate-700 dark:bg-[#091426]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="block text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#0A192F] tabular-nums-mono dark:text-[#F8FAFC]">
+                Goles por cuarto (Q1–Q4)
+              </span>
+              <span className="text-[11px] text-[#0F172A]/60 dark:text-slate-400">
+                Si tu planilla no trae minuto o cuarto, corregí los parciales
+                acá (se reflejan en placas, PDF y VideoCAT).
+              </span>
+            </div>
+            {metadata.manualGoalsByQuarter && (
+              <button
+                type="button"
+                onClick={() =>
+                  onMetadataChange({
+                    manualGoalsByQuarter: undefined,
+                    manualScoreOverride: false,
+                  })
+                }
+                className="inline-flex cursor-pointer items-center gap-1 border border-[#38BDF8] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#38BDF8] transition hover:bg-[#38BDF8] hover:text-[#0A192F] tabular-nums-mono dark:bg-[#0F1E36]"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Restaurar auto
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {(['Q1', 'Q2', 'Q3', 'Q4'] as const).map((qLabel, idx) => {
+              const currA =
+                metadata.manualGoalsByQuarter?.teamA ??
+                stats.teamA.goalsByQuarter;
+              const currB =
+                metadata.manualGoalsByQuarter?.teamB ??
+                stats.teamB.goalsByQuarter;
+
+              const updateQuarterGoal = (side: 'teamA' | 'teamB', val: number) => {
+                const nextA: [number, number, number, number] = [...currA];
+                const nextB: [number, number, number, number] = [...currB];
+                const safe = Math.max(0, Math.floor(Number.isFinite(val) ? val : 0));
+                if (side === 'teamA') nextA[idx] = safe;
+                else nextB[idx] = safe;
+                onMetadataChange({
+                  manualGoalsByQuarter: { teamA: nextA, teamB: nextB },
+                  manualScoreOverride: true,
+                  scoreA: nextA[0] + nextA[1] + nextA[2] + nextA[3],
+                  scoreB: nextB[0] + nextB[1] + nextB[2] + nextB[3],
+                });
+              };
+
+              return (
+                <div
+                  key={qLabel}
+                  className="border border-[#0A192F]/20 bg-white p-2.5 dark:border-slate-700 dark:bg-[#0F1E36]"
+                >
+                  <div className="mb-1.5 text-center text-[10px] font-extrabold tracking-[0.16em] text-[#0F172A]/70 tabular-nums-mono dark:text-slate-300">
+                    {qLabel}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      aria-label={`Goles ${metadata.teamAName} en ${qLabel}`}
+                      value={currA[idx]}
+                      onChange={(e) =>
+                        updateQuarterGoal('teamA', Number(e.target.value))
+                      }
+                      className="w-full border border-[#38BDF8]/70 bg-[#F8FAFC] px-1.5 py-1 text-center text-xs font-bold text-[#0A192F] outline-none focus:border-[#38BDF8] tabular-nums-mono dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    />
+                    <span className="text-xs font-bold text-[#0A192F]/35 dark:text-slate-500">
+                      –
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      aria-label={`Goles ${metadata.teamBName} en ${qLabel}`}
+                      value={currB[idx]}
+                      onChange={(e) =>
+                        updateQuarterGoal('teamB', Number(e.target.value))
+                      }
+                      className="w-full border border-[#EF4444]/70 bg-[#F8FAFC] px-1.5 py-1 text-center text-xs font-bold text-[#0A192F] outline-none focus:border-[#EF4444] tabular-nums-mono dark:bg-[#091426] dark:text-[#F8FAFC]"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Column Mapping for Excel / CSV spreadsheets */}
         {hasTabularColumns && dataset.columns && dataset.columnMapping && (
           <div className="border-t-[1.5px] border-[#0A192F]/15 pt-5 dark:border-slate-700">
