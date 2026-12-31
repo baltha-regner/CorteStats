@@ -2,6 +2,8 @@ import {
   FORMAT_SPECS,
   type ChartSeriesKey,
   type ExportFormat,
+  type HeatmapPointCategory,
+  type HeatmapTeamSide,
   type KpiItemKey,
   type SlideBlockConfig,
   type SlideBlockType,
@@ -136,6 +138,17 @@ export const BLOCK_CATALOG: BlockCatalogItem[] = [
     estimatedHeightPx: 310,
     createDefaultConfig: () => ({
       tacticalField: 'executions',
+    }),
+  },
+  {
+    type: 'heatmap',
+    label: 'Mapa de calor',
+    shortLabel: 'Mapa Calor',
+    description: 'Cancha con densidad térmica o imagen externa del partido.',
+    estimatedHeightPx: 410,
+    createDefaultConfig: () => ({
+      heatmapTeamFilter: 'all',
+      heatmapCategoryFilter: 'all',
     }),
   },
 ];
@@ -348,6 +361,25 @@ function sanitizeBlock(raw: unknown): SlideBlockConfig | null {
       VALID_TACTICAL_FIELDS.has(candidate.tacticalField)
         ? (candidate.tacticalField as TacticalFieldKey)
         : 'executions';
+  } else if (type === 'heatmap') {
+    block.heatmapTeamFilter =
+      candidate.heatmapTeamFilter === 'cat' ||
+      candidate.heatmapTeamFilter === 'rival'
+        ? (candidate.heatmapTeamFilter as HeatmapTeamSide)
+        : 'all';
+    const validCats = new Set([
+      'general',
+      'entry',
+      'shot',
+      'goal',
+      'recovery',
+      'turnover',
+    ]);
+    block.heatmapCategoryFilter =
+      typeof candidate.heatmapCategoryFilter === 'string' &&
+      validCats.has(candidate.heatmapCategoryFilter)
+        ? (candidate.heatmapCategoryFilter as HeatmapPointCategory)
+        : 'all';
   }
 
   return block;

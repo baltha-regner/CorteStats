@@ -28,6 +28,8 @@ import {
   FORMAT_SPECS,
   type ChartSeriesKey,
   type ExportFormat,
+  type HeatmapPointCategory,
+  type HeatmapTeamSide,
   type KpiItemKey,
   type MatchMetadata,
   type MatchStats,
@@ -37,6 +39,7 @@ import {
   type TacticalFieldKey,
   type ThemeMode,
 } from '../types';
+import { hasHeatmapData, HEATMAP_CATEGORY_META } from '../utils/heatmap';
 import {
   BLOCK_CATALOG,
   BLOCK_CATALOG_MAP,
@@ -56,6 +59,7 @@ import {
   PdfReportPage1,
   PdfReportPage2,
   PdfReportPage3,
+  PdfReportPageHeatmap,
 } from './pdf/PdfReportDocument';
 import { DynamicSlide } from './slides/DynamicSlide';
 import { getSlidePalette } from './slides/slideTheme';
@@ -245,6 +249,7 @@ export function PreviewExportStep({
   const pdfPage1Ref = useRef<HTMLDivElement>(null);
   const pdfPage2Ref = useRef<HTMLDivElement>(null);
   const pdfPage3Ref = useRef<HTMLDivElement>(null);
+  const pdfPageHeatmapRef = useRef<HTMLDivElement>(null);
   const slideExportNodesRef = useRef<Map<string, HTMLDivElement | null>>(
     new Map()
   );
@@ -255,7 +260,12 @@ export function PreviewExportStep({
     stats.tacticalBreakdown.totalWithOutcome > 0 ||
     stats.tacticalBreakdown.totalWithBlockType > 0 ||
     hasPossession;
-  const totalPdfPages: 2 | 3 = hasTacticalBreakdown ? 3 : 2;
+  const hasHeatmap = hasHeatmapData(metadata.heatmap);
+  const totalPdfPages = (2 + (hasTacticalBreakdown ? 1 : 0) + (hasHeatmap ? 1 : 0)) as
+    | 2
+    | 3
+    | 4;
+  const heatmapPageNumber = hasTacticalBreakdown ? 4 : 3;
   const totalSlides = slideLayouts.length;
 
   const updateSlide = (
@@ -440,10 +450,13 @@ export function PreviewExportStep({
       }
     };
 
-    const [img1, img2, img3] = await Promise.all([
+    const [img1, img2, img3, imgHeatmap] = await Promise.all([
       capturePage(p1),
       capturePage(p2),
       hasTacticalBreakdown && p3 ? capturePage(p3) : Promise.resolve(null),
+      hasHeatmap && pdfPageHeatmapRef.current
+        ? capturePage(pdfPageHeatmapRef.current)
+        : Promise.resolve(null),
     ]);
 
     const pdf = new jsPDF({
@@ -458,6 +471,10 @@ export function PreviewExportStep({
     if (img3) {
       pdf.addPage('a4', 'portrait');
       pdf.addImage(img3, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
+    }
+    if (imgHeatmap) {
+      pdf.addPage('a4', 'portrait');
+      pdf.addImage(imgHeatmap, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
     }
 
     return pdf.output('blob');
@@ -864,7 +881,7 @@ export function PreviewExportStep({
           {showPdfPreview && (
             <div
               className={`mt-5 grid gap-5 border-t border-[#1A0B0D]/15 pt-5 dark:border-[#3D2227] ${
-                hasTacticalBreakdown ? 'md:grid-cols-3' : 'md:grid-cols-2'
+                totalPdfPages >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'
               }`}
             >
               <div className="min-w-0">
@@ -930,6 +947,30 @@ export function PreviewExportStep({
                       stats={stats}
                       theme={theme}
                       totalPages={totalPdfPages}
+                      appAccent={appAccent}
+                    />
+                  </ScaledBox>
+                </div>
+              )}
+
+              {hasHeatmap && (
+                <div className="min-w-0">
+                  <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
+                    <span>Página {heatmapPageNumber} · Mapa de Calor</span>
+                    <span>A4</span>
+                  </div>
+                  <ScaledBox
+                    width={794}
+                    height={1123}
+                    aspectCss="210 / 297"
+                    bgColor={palette.exportBg}
+                  >
+                    <PdfReportPageHeatmap
+                      metadata={metadata}
+                      stats={stats}
+                      theme={theme}
+                      totalPages={totalPdfPages}
+                      pageNumber={heatmapPageNumber}
                       appAccent={appAccent}
                     />
                   </ScaledBox>
@@ -1427,6 +1468,44 @@ export function PreviewExportStep({
                                       </select>
                                     </div>
                                   )}
+
+                                  {block.type === 'heatmap' && (
+                                    <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-[#1A0B0D]/10 pt-2 dark:border-[#3D2227]">
+                                      <select
+                                        value={block.heatmapTeamFilter ?? 'all'}
+                                        onChange={(e) =>
+                                          handleUpdateBlock(slide.id, block.id, {
+                                            heatmapTeamFilter: e.target.value as
+                                              | 'all'
+                                              | HeatmapTeamSide,
+                                          })
+                                        }
+                                        className="w-full cursor-pointer border border-[#1A0B0D]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#1A0B0D] outline-none dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
+                                      >
+                                        <option value="all">Ambos equipos</option>
+                                        <option value="cat">{metadata.teamAName}</option>
+                                        <option value="rival">{metadata.teamBName}</option>
+                                      </select>
+                                      <select
+                                        value={block.heatmapCategoryFilter ?? 'all'}
+                                        onChange={(e) =>
+                                          handleUpdateBlock(slide.id, block.id, {
+                                            heatmapCategoryFilter: e.target.value as
+                                              | 'all'
+                                              | HeatmapPointCategory,
+                                          })
+                                        }
+                                        className="w-full cursor-pointer border border-[#1A0B0D]/25 bg-[#F4F6F8] px-2 py-1 text-[10px] font-bold text-[#1A0B0D] outline-none dark:border-[#4B2B31] dark:bg-[#14090B] dark:text-[#F8FAFC]"
+                                      >
+                                        <option value="all">Todos los eventos</option>
+                                        {HEATMAP_CATEGORY_META.map((cat) => (
+                                          <option key={cat.key} value={cat.key}>
+                                            {cat.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })
@@ -1562,6 +1641,18 @@ export function PreviewExportStep({
               stats={stats}
               theme={theme}
               totalPages={totalPdfPages}
+              appAccent={appAccent}
+            />
+          </div>
+        )}
+        {hasHeatmap && (
+          <div ref={pdfPageHeatmapRef} className="h-[1123px] w-[794px]">
+            <PdfReportPageHeatmap
+              metadata={metadata}
+              stats={stats}
+              theme={theme}
+              totalPages={totalPdfPages}
+              pageNumber={heatmapPageNumber}
               appAccent={appAccent}
             />
           </div>

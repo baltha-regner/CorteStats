@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx';
 import type {
   CardBreakdown,
   ColumnMapping,
+  HeatmapPoint,
+  HeatmapPointCategory,
   MatchStats,
   MetricKey,
   ParsedDataset,
@@ -14,6 +16,7 @@ import type {
   TeamAssignment,
   TeamMetrics,
 } from '../types';
+import { normalizeCoordinatesToPoints } from './heatmap';
 
 function normalizeText(value: string): string {
   return value
@@ -318,6 +321,30 @@ export function autoDetectColumns(headers: string[]): ColumnMapping {
         return norm === 'q' || norm === 'q1-q4' || norm === 'c';
       }) ??
     '';
+  if (quarter) used.add(quarter);
+
+  const posX =
+    findColumnKey(
+      headers,
+      ['pos x', 'posx', 'coord x', 'coordx', 'position x', 'eje x', 'x_pos', 'pos_x'],
+      used
+    ) ??
+    headers
+      .filter((h) => !used.has(h))
+      .find((h) => normalizeText(h) === 'x') ??
+    '';
+  if (posX) used.add(posX);
+
+  const posY =
+    findColumnKey(
+      headers,
+      ['pos y', 'posy', 'coord y', 'coordy', 'position y', 'eje y', 'y_pos', 'pos_y'],
+      used
+    ) ??
+    headers
+      .filter((h) => !used.has(h))
+      .find((h) => normalizeText(h) === 'y') ??
+    '';
 
   return {
     category,
@@ -327,6 +354,8 @@ export function autoDetectColumns(headers: string[]): ColumnMapping {
     execution,
     outcome,
     blockType,
+    posX,
+    posY,
   };
 }
 
@@ -400,6 +429,8 @@ function buildDatasetFromRows(
     execution: overrideColumns?.execution ?? detected.execution,
     outcome: overrideColumns?.outcome ?? detected.outcome,
     blockType: overrideColumns?.blockType ?? detected.blockType,
+    posX: overrideColumns?.posX ?? detected.posX,
+    posY: overrideColumns?.posY ?? detected.posY,
   };
 
   const descriptorCols = headers.filter((h) => {
@@ -526,6 +557,14 @@ function buildDatasetFromRows(
       category,
     ]);
 
+    const parseCoord = (raw: string | undefined): number | undefined => {
+      if (!raw) return undefined;
+      const n = Number(raw.trim().replace(',', '.'));
+      return Number.isFinite(n) ? n : undefined;
+    };
+    const coordX = columnMapping.posX ? parseCoord(row[columnMapping.posX]) : undefined;
+    const coordY = columnMapping.posY ? parseCoord(row[columnMapping.posY]) : undefined;
+
     events.push({
       id: `${meta.format}-${index + 1}`,
       category,
@@ -536,6 +575,8 @@ function buildDatasetFromRows(
       execution: execution || undefined,
       outcome: outcome || undefined,
       blockType: blockType || undefined,
+      x: coordX !== undefined && coordY !== undefined ? coordX : undefined,
+      y: coordX !== undefined && coordY !== undefined ? coordY : undefined,
     });
   });
 
@@ -844,6 +885,23 @@ export function parseXmlContent(
         category,
       ]);
 
+      const parseXmlCoord = (val: string): number | undefined => {
+        if (!val) return undefined;
+        const n = Number(val.trim().replace(',', '.'));
+        return Number.isFinite(n) ? n : undefined;
+      };
+      let coordX: number | undefined;
+      let coordY: number | undefined;
+      const posEl = inst.querySelector('pos, position, point, coord');
+      if (posEl) {
+        coordX = parseXmlCoord(getChildText(posEl, ['x']) || getAttrValue(posEl, ['x']));
+        coordY = parseXmlCoord(getChildText(posEl, ['y']) || getAttrValue(posEl, ['y']));
+      }
+      if (coordX === undefined || coordY === undefined) {
+        coordX = parseXmlCoord(getChildText(inst, ['x', 'posx']) || getAttrValue(inst, ['x', 'posx']));
+        coordY = parseXmlCoord(getChildText(inst, ['y', 'posy']) || getAttrValue(inst, ['y', 'posy']));
+      }
+
       events.push({
         id: `xml-${index + 1}`,
         category,
@@ -854,6 +912,8 @@ export function parseXmlContent(
         execution: execution || undefined,
         outcome: outcome || undefined,
         blockType: blockType || undefined,
+        x: coordX !== undefined && coordY !== undefined ? coordX : undefined,
+        y: coordX !== undefined && coordY !== undefined ? coordY : undefined,
       });
     });
   } else {
@@ -1433,4 +1493,43 @@ export function formatSecondsToClock(seconds: number): string {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function extractHeatmapPointsFromEvents(
+  events: RawEvent[],
+  mapping: TagMapping,
+  teamAssignment: TeamAssignment
+): HeatmapPoint[] {
+  const withCoords = events.filter(
+    (ev) =>
+      typeof ev.x === 'number' &&
+      Number.isFinite(ev.x) &&
+      typeof ev.y === 'number' &&
+      Number.isFinite(ev.y)
+  );
+  if (withCoords.length === 0) return [];
+
+  const goalSet = new Set(mapping.goal);
+  const shotSet = new Set(mapping.shot);
+  const entrySet = new Set(mapping.circleEntry);
+  const recSet = new Set(mapping.recovery);
+  const turnSet = new Set(mapping.turnover);
+
+  const classifyCategory = (ev: RawEvent): HeatmapPointCategory => {
+    if (goalSet.has(ev.category) || isGoalOutcomeText(ev.outcome)) return 'goal';
+    if (shotSet.has(ev.category)) return 'shot';
+    if (entrySet.has(ev.category)) return 'entry';
+    if (recSet.has(ev.category) || isRecoveryOutcomeText(ev.outcome)) return 'recovery';
+    if (turnSet.has(ev.category) || isTurnoverOutcomeText(ev.outcome)) return 'turnover';
+    return 'general';
+  };
+
+  return normalizeCoordinatesToPoints(
+    withCoords.map((ev) => ({
+      x: ev.x as number,
+      y: ev.y as number,
+      team: ev.team === teamAssignment.teamB ? 'rival' : 'cat',
+      category: classifyCategory(ev),
+    }))
+  );
 }

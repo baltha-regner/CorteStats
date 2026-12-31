@@ -9,7 +9,9 @@ import type {
   TacticalFieldKey,
   ThemeMode,
 } from '../../types';
+import { hasHeatmapData } from '../../utils/heatmap';
 import { estimateSlideUsagePct } from '../../utils/slideDefaults';
+import { PitchHeatmap } from '../PitchHeatmap';
 import { SlideFrame } from './SlideFrame';
 import { getSlidePalette, type SlidePalette } from './slideTheme';
 
@@ -1470,6 +1472,89 @@ function TacticalListBlock({
   );
 }
 
+function HeatmapBlock({
+  block,
+  metadata,
+  theme,
+  palette,
+  compact,
+  appAccent,
+}: {
+  block: SlideBlockConfig;
+  metadata: MatchMetadata;
+  theme: ThemeMode;
+  palette: SlidePalette;
+  compact: boolean;
+  appAccent?: string;
+}) {
+  const heatmap = metadata.heatmap;
+  const hasData = hasHeatmapData(heatmap);
+
+  return (
+    <section
+      className={`shrink-0 border-2 ${compact ? 'p-[16px]' : 'p-[22px]'}`}
+      style={{
+        borderColor: palette.borderStrong,
+        backgroundColor: palette.cardBg,
+      }}
+    >
+      <div
+        className="mb-[12px] flex items-center justify-between border-b pb-[8px]"
+        style={{ borderColor: palette.borderLight }}
+      >
+        <div className="flex min-w-0 items-center gap-[10px]">
+          <span
+            className="h-[10px] w-[10px] shrink-0"
+            style={{ backgroundColor: palette.accentReadable }}
+          />
+          <h3
+            className="truncate text-[18px] font-extrabold uppercase tracking-[0.04em]"
+            style={{ color: palette.textPrimary }}
+          >
+            {heatmap?.title || 'Mapa de calor'}
+          </h3>
+        </div>
+        <span
+          className="shrink-0 text-[11px] font-bold uppercase tracking-[0.14em] tabular-nums-mono"
+          style={{ color: palette.textMuted }}
+        >
+          {block.heatmapTeamFilter === 'cat'
+            ? metadata.teamAName
+            : block.heatmapTeamFilter === 'rival'
+              ? metadata.teamBName
+              : 'DENSIDAD EN CANCHA'}
+        </span>
+      </div>
+
+      {hasData ? (
+        <PitchHeatmap
+          heatmap={heatmap}
+          theme={theme}
+          teamAName={metadata.teamAName}
+          teamBName={metadata.teamBName}
+          teamAColor={metadata.teamAColor}
+          teamBColor={metadata.teamBColor}
+          appAccent={appAccent}
+          teamFilter={block.heatmapTeamFilter ?? 'all'}
+          categoryFilter={block.heatmapCategoryFilter ?? 'all'}
+          compact={compact}
+          showZones
+        />
+      ) : (
+        <div
+          className="border border-dashed py-[34px] text-center text-[14px] font-bold uppercase tracking-[0.1em] tabular-nums-mono"
+          style={{
+            borderColor: palette.borderMedium,
+            color: palette.textMuted,
+          }}
+        >
+          Cargá una imagen o puntos en Paso 2 → Mapa de calor
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function DynamicSlide({
   layout,
   slideIndex,
@@ -1575,6 +1660,18 @@ export function DynamicSlide({
             stats={stats}
             palette={palette}
             compact={isCompact}
+          />
+        );
+      case 'heatmap':
+        return (
+          <HeatmapBlock
+            key={block.id}
+            block={block}
+            metadata={metadata}
+            theme={theme}
+            palette={palette}
+            compact={isCompact}
+            appAccent={appAccent}
           />
         );
     }

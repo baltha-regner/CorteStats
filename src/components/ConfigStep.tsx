@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Columns3,
+  Flame,
   Palette,
   RotateCcw,
   Sparkles,
@@ -20,7 +21,9 @@ import {
   type TacticalCountItem,
   type TagMapping,
   type TeamAssignment,
+  type ThemeMode,
 } from '../types';
+import { hasHeatmapData } from '../utils/heatmap';
 import {
   DEFAULT_CLUB_COLORS,
   isLightColor,
@@ -29,6 +32,7 @@ import {
   type ClubColorPreset,
 } from '../utils/themePalette';
 import { ClubColorsPanel } from './ClubColorsPanel';
+import { HeatmapEditor } from './HeatmapEditor';
 
 interface ConfigStepProps {
   dataset: ParsedDataset;
@@ -36,8 +40,10 @@ interface ConfigStepProps {
   mapping: TagMapping;
   teamAssignment: TeamAssignment;
   stats: MatchStats;
+  theme: ThemeMode;
   appAccent: string;
   defaultColors: ClubColorConfig;
+  fileCoordsCount: number;
   onMetadataChange: (patch: Partial<MatchMetadata>) => void;
   onToggleTag: (metric: MetricKey, category: string) => void;
   onAutoMap: () => void;
@@ -48,6 +54,7 @@ interface ConfigStepProps {
   onApplyColorPreset: (preset: ClubColorPreset) => void;
   onSaveColorsAsDefault: () => void;
   onResetColorsToCat: () => void;
+  onImportHeatmapFromFileCoords: () => void;
 }
 
 const COLUMN_FIELDS: Array<{
@@ -63,6 +70,8 @@ const COLUMN_FIELDS: Array<{
   { key: 'execution', label: 'Ejecución', accent: '#E11D2E', allowEmpty: true },
   { key: 'outcome', label: 'Resultado', accent: '#22C55E', allowEmpty: true },
   { key: 'blockType', label: 'Tipo de Bloqueo', accent: '#EF4444', allowEmpty: true },
+  { key: 'posX', label: 'Coordenada X (opc.)', accent: '#F97316', allowEmpty: true },
+  { key: 'posY', label: 'Coordenada Y (opc.)', accent: '#F97316', allowEmpty: true },
 ];
 
 function BreakdownPreviewCard({
@@ -120,8 +129,10 @@ export function ConfigStep({
   mapping,
   teamAssignment,
   stats,
+  theme,
   appAccent,
   defaultColors,
+  fileCoordsCount,
   onMetadataChange,
   onToggleTag,
   onAutoMap,
@@ -132,8 +143,16 @@ export function ConfigStep({
   onApplyColorPreset,
   onSaveColorsAsDefault,
   onResetColorsToCat,
+  onImportHeatmapFromFileCoords,
 }: ConfigStepProps) {
   const [colorsExpanded, setColorsExpanded] = useState(false);
+  const [heatmapExpanded, setHeatmapExpanded] = useState(false);
+
+  const heatmapHasData = hasHeatmapData(metadata.heatmap);
+  const heatmapPointsCount = metadata.heatmap?.points?.length ?? 0;
+  const heatmapHasImage = Boolean(
+    metadata.heatmap?.imageDataUrl || metadata.heatmap?.imageUrl
+  );
 
   const teamAColor = normalizeHex(
     metadata.teamAColor,
@@ -448,6 +467,68 @@ export function ConfigStep({
                 onApplyPreset={onApplyColorPreset}
                 onSaveAsDefault={onSaveColorsAsDefault}
                 onResetToCat={onResetColorsToCat}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Collapsible Optional Heatmap Editor */}
+        <div className="border-[1.5px] border-[#1A0B0D]/20 bg-[#F4F6F8] dark:border-[#3D2227] dark:bg-[#14090B]">
+          <button
+            type="button"
+            onClick={() => setHeatmapExpanded((v) => !v)}
+            aria-expanded={heatmapExpanded}
+            className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
+          >
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Flame
+                className="h-4 w-4 shrink-0"
+                style={{ color: 'var(--cs-accent)' }}
+              />
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#1A0B0D] tabular-nums-mono dark:text-[#F8FAFC]">
+                Mapa de calor (opcional)
+              </span>
+              <span
+                className={`border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider tabular-nums-mono ${
+                  heatmapHasData
+                    ? 'border-[#22C55E] bg-[#22C55E]/15 text-[#15803D] dark:text-[#22C55E]'
+                    : 'border-[#1A0B0D]/20 bg-white text-[#2A1518]/65 dark:border-[#4B2B31] dark:bg-[#241216] dark:text-slate-300'
+                }`}
+              >
+                {heatmapHasImage && heatmapPointsCount > 0
+                  ? `Imagen + ${heatmapPointsCount} puntos`
+                  : heatmapHasImage
+                    ? 'Imagen lista'
+                    : heatmapPointsCount > 0
+                      ? `${heatmapPointsCount} puntos`
+                      : fileCoordsCount > 0
+                        ? `${fileCoordsCount} coord. X/Y detectadas`
+                        : 'Sin cargar · listo para usar'}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#2A1518]/65 tabular-nums-mono dark:text-slate-300">
+              {heatmapExpanded ? 'Ocultar' : 'Subir imagen o marcar cancha'}
+              {heatmapExpanded ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </span>
+          </button>
+
+          {heatmapExpanded && (
+            <div className="border-t border-[#1A0B0D]/15 p-4 dark:border-[#3D2227]">
+              <HeatmapEditor
+                heatmap={metadata.heatmap}
+                theme={theme}
+                teamAName={metadata.teamAName}
+                teamBName={metadata.teamBName}
+                teamAColor={teamAColor}
+                teamBColor={teamBColor}
+                appAccent={appAccent}
+                fileCoordsCount={fileCoordsCount}
+                onChange={(next) => onMetadataChange({ heatmap: next })}
+                onImportFromFileCoords={onImportHeatmapFromFileCoords}
               />
             </div>
           )}

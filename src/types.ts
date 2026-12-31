@@ -160,6 +160,8 @@ export interface ColumnMapping {
   execution: string;
   outcome: string;
   blockType: string;
+  posX?: string;
+  posY?: string;
 }
 
 export interface RawEvent {
@@ -172,6 +174,8 @@ export interface RawEvent {
   execution?: string;
   outcome?: string;
   blockType?: string;
+  x?: number;
+  y?: number;
 }
 
 export interface ParsedDataset {
@@ -195,6 +199,33 @@ export interface TeamAssignment {
   teamB: string;
 }
 
+export type HeatmapPointCategory =
+  | 'general'
+  | 'entry'
+  | 'shot'
+  | 'goal'
+  | 'recovery'
+  | 'turnover';
+
+export type HeatmapTeamSide = 'cat' | 'rival';
+
+export interface HeatmapPoint {
+  x: number; // 0..100 normalized pitch length (left -> right)
+  y: number; // 0..100 normalized pitch width (top -> bottom)
+  team?: HeatmapTeamSide;
+  category?: HeatmapPointCategory;
+  weight?: number; // 0.25..5 (default 1)
+}
+
+export interface MatchHeatmap {
+  title?: string; // <= 120 chars
+  imageDataUrl?: string; // <= 300000 chars, data:image/(png|jpeg|webp);base64,...
+  imageUrl?: string; // <= 500 chars, https://...
+  points?: HeatmapPoint[]; // <= 500 items
+  attackDirection?: 'right' | 'left';
+  note?: string; // <= 240 chars
+}
+
 export interface MatchMetadata {
   teamAName: string;
   teamBName: string;
@@ -211,6 +242,7 @@ export interface MatchMetadata {
   matchDate: string;
   footerHandle: string;
   quartersMetric: 'entries' | 'actions' | 'possession';
+  heatmap?: MatchHeatmap;
 }
 
 export interface CardBreakdown {
@@ -294,7 +326,8 @@ export type SlideBlockType =
   | 'penaltyCorners'
   | 'quartersChart'
   | 'possession'
-  | 'tacticalList';
+  | 'tacticalList'
+  | 'heatmap';
 
 export interface SlideBlockConfig {
   id: string;
@@ -303,6 +336,8 @@ export interface SlideBlockConfig {
   chartSeries?: ChartSeriesKey;
   showQuarterDeltas?: boolean;
   tacticalField?: TacticalFieldKey;
+  heatmapTeamFilter?: 'all' | HeatmapTeamSide;
+  heatmapCategoryFilter?: 'all' | HeatmapPointCategory;
 }
 
 export interface SlideLayoutConfig {
@@ -394,4 +429,5 @@ export interface VideoCatMatch {
   analyst?: string;
   season?: string;
   cortestatsVersion?: string;
+  heatmap?: MatchHeatmap;
 }

@@ -1,12 +1,19 @@
 import type { ReactNode } from 'react';
 import type { MatchMetadata, MatchStats, ThemeMode } from '../../types';
+import {
+  computeHeatmapZones,
+  hasHeatmapData,
+  HEATMAP_CATEGORY_META,
+} from '../../utils/heatmap';
+import { PitchHeatmap } from '../PitchHeatmap';
 import { getSlidePalette, type SlidePalette } from '../slides/slideTheme';
 
 interface PdfPageProps {
   metadata: MatchMetadata;
   stats: MatchStats;
   theme: ThemeMode;
-  totalPages?: 2 | 3;
+  totalPages?: 2 | 3 | 4;
+  pageNumber?: number;
   appAccent?: string;
 }
 
@@ -1584,6 +1591,7 @@ export function PdfReportPage3({
   metadata,
   stats,
   theme,
+  totalPages = 3,
   appAccent,
 }: PdfPageProps) {
   const palette = getSlidePalette(theme, {
@@ -1618,8 +1626,8 @@ export function PdfReportPage3({
     <PdfPageShell
       pageTag={
         hasPossession
-          ? 'POSESIÓN, EJECUCIÓN Y BLOQUEO · PÁG 3/3'
-          : 'EJECUCIÓN Y BLOQUEO · PÁG 3/3'
+          ? `POSESIÓN, EJECUCIÓN Y BLOQUEO · PÁG 3/${totalPages}`
+          : `EJECUCIÓN Y BLOQUEO · PÁG 3/${totalPages}`
       }
       metadata={metadata}
       theme={theme}
@@ -1894,6 +1902,203 @@ export function PdfReportPage3({
             style={{ color: palette.textPrimary }}
           >
             {topBlock}
+          </div>
+        </div>
+      </section>
+    </PdfPageShell>
+  );
+}
+
+export function PdfReportPageHeatmap({
+  metadata,
+  theme,
+  totalPages = 3,
+  pageNumber = 3,
+  appAccent,
+}: PdfPageProps) {
+  const palette = getSlidePalette(theme, {
+    appAccent,
+    teamAColor: metadata.teamAColor,
+    teamBColor: metadata.teamBColor,
+  });
+  const heatmap = metadata.heatmap;
+  const hasData = hasHeatmapData(heatmap);
+  const points = heatmap?.points ?? [];
+  const zones = computeHeatmapZones(points, heatmap?.attackDirection ?? 'right');
+
+  const catCounts = HEATMAP_CATEGORY_META.map((cat) => ({
+    ...cat,
+    count: points.filter((p) => (p.category ?? 'general') === cat.key).length,
+  })).filter((c) => c.count > 0);
+
+  return (
+    <PdfPageShell
+      pageTag={`MAPA DE CALOR · PÁG ${pageNumber}/${totalPages}`}
+      metadata={metadata}
+      theme={theme}
+      appAccent={appAccent}
+    >
+      {/* Title */}
+      <div className="mb-[12px] shrink-0">
+        <div
+          className="text-[10px] font-bold tracking-[0.2em] tabular-nums-mono"
+          style={{ color: palette.accentReadable }}
+        >
+          DISTRIBUCIÓN ESPACIAL // ZONAS DE ACCIÓN
+        </div>
+        <h1
+          className="mt-[2px] text-[25px] font-extrabold uppercase leading-[1.05] tracking-[-0.02em]"
+          style={{ color: palette.textPrimary }}
+        >
+          {heatmap?.title || 'Mapa de Calor del Partido'}
+        </h1>
+      </div>
+
+      {/* Main Pitch Heatmap Card */}
+      <section
+        className="mb-[14px] shrink-0 border-2 p-[16px]"
+        style={{
+          borderColor: palette.borderStrong,
+          backgroundColor: palette.cardBg,
+        }}
+      >
+        {hasData ? (
+          <PitchHeatmap
+            heatmap={heatmap}
+            theme={theme}
+            teamAName={metadata.teamAName}
+            teamBName={metadata.teamBName}
+            teamAColor={metadata.teamAColor}
+            teamBColor={metadata.teamBColor}
+            appAccent={appAccent}
+            showZones
+          />
+        ) : (
+          <div
+            className="border border-dashed py-[48px] text-center text-[12px] font-bold uppercase tracking-[0.12em] tabular-nums-mono"
+            style={{
+              borderColor: palette.borderMedium,
+              color: palette.textMuted,
+            }}
+          >
+            Sin datos de mapa de calor cargados
+          </div>
+        )}
+      </section>
+
+      {/* Breakdown by Event Category (when coordinate points exist) */}
+      {points.length > 0 && (
+        <section
+          className="mb-[14px] shrink-0 border-[1.5px] p-[14px]"
+          style={{
+            borderColor: palette.borderMedium,
+            backgroundColor: palette.cardBg,
+          }}
+        >
+          <div
+            className="mb-[10px] flex items-center justify-between border-b pb-[6px]"
+            style={{ borderColor: palette.borderLight }}
+          >
+            <span
+              className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] tabular-nums-mono"
+              style={{ color: palette.textPrimary }}
+            >
+              DESGLOSE DE PUNTOS POR TIPO DE EVENTO
+            </span>
+            <span
+              className="text-[10px] font-bold tabular-nums-mono"
+              style={{ color: palette.textSecondary }}
+            >
+              {points.length} REG.
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-[10px]">
+            {catCounts.map((c) => (
+              <div
+                key={c.key}
+                className="flex items-center justify-between border px-[10px] py-[8px]"
+                style={{
+                  borderColor: palette.borderLight,
+                  backgroundColor: palette.subCardBg,
+                }}
+              >
+                <span className="flex items-center gap-[6px] text-[10.5px] font-bold uppercase">
+                  <span
+                    className="inline-block h-[9px] w-[9px] rounded-full"
+                    style={{ backgroundColor: c.color }}
+                  />
+                  {c.label}
+                </span>
+                <span
+                  className="text-[13px] font-bold tabular-nums-mono"
+                  style={{ color: palette.textPrimary }}
+                >
+                  {c.count}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Optional Analyst Spatial Summary */}
+      <section
+        className="mt-auto grid shrink-0 grid-cols-3 border-2"
+        style={{
+          borderColor: palette.borderStrong,
+          backgroundColor: palette.cardBg,
+        }}
+      >
+        <div
+          className="border-r px-[12px] py-[10px]"
+          style={{ borderColor: palette.borderMedium }}
+        >
+          <div
+            className="text-[8px] font-bold tracking-[0.14em] tabular-nums-mono"
+            style={{ color: palette.textMuted }}
+          >
+            TERCIO DEFENSIVO
+          </div>
+          <div
+            className="mt-[2px] text-[16px] font-bold tabular-nums-mono"
+            style={{ color: palette.textPrimary }}
+          >
+            {points.length > 0 ? `${zones.defensivePct}%` : '—'}
+          </div>
+        </div>
+        <div
+          className="border-r px-[12px] py-[10px]"
+          style={{ borderColor: palette.borderMedium }}
+        >
+          <div
+            className="text-[8px] font-bold tracking-[0.14em] tabular-nums-mono"
+            style={{ color: palette.textMuted }}
+          >
+            MEDIOCAMPO
+          </div>
+          <div
+            className="mt-[2px] text-[16px] font-bold tabular-nums-mono"
+            style={{ color: palette.textPrimary }}
+          >
+            {points.length > 0 ? `${zones.midfieldPct}%` : '—'}
+          </div>
+        </div>
+        <div
+          className="px-[12px] py-[10px]"
+          style={{ backgroundColor: palette.teamATotalBg }}
+        >
+          <div
+            className="text-[8px] font-bold tracking-[0.14em] tabular-nums-mono"
+            style={{ color: palette.textSecondary }}
+          >
+            TERCIO OFENSIVO
+          </div>
+          <div
+            className="mt-[2px] text-[16px] font-bold tabular-nums-mono"
+            style={{ color: palette.textPrimary }}
+          >
+            {points.length > 0 ? `${zones.attackingPct}%` : '—'}
           </div>
         </div>
       </section>

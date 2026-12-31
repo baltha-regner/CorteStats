@@ -29,6 +29,7 @@ import type {
   VideoCatTeamMatchStats,
   VideoCatVenueType,
 } from '../types';
+import { sanitizeHeatmap } from '../utils/heatmap';
 
 const MATCHES_COLLECTION = 'matches';
 const TEAMS_COLLECTION = 'teams';
@@ -656,6 +657,11 @@ export function buildVideoCatMatchPayload(
     payload.venue = clampStr(existingMatch.venue, 120);
   }
 
+  const heatmap = sanitizeHeatmap(metadata.heatmap ?? existingMatch?.heatmap);
+  if (heatmap) {
+    payload.heatmap = heatmap;
+  }
+
   return stripUndefined(payload);
 }
 
@@ -871,6 +877,9 @@ export function restoreCorteStatsFromVideoCat(
         tournament: tournament || localLinked.metadata.tournament,
         matchDate: match.date || localLinked.metadata.matchDate,
         teamBName: match.opponent || localLinked.metadata.teamBName,
+        heatmap:
+          sanitizeHeatmap(localLinked.metadata.heatmap) ??
+          sanitizeHeatmap(match.heatmap),
       },
       localRecordId: localLinked.id,
       fromLocalFullCopy: true,
@@ -964,6 +973,7 @@ export function restoreCorteStatsFromVideoCat(
       matchDate: match.date || '',
       footerHandle: '@corte.tactico',
       quartersMetric: 'entries',
+      heatmap: sanitizeHeatmap(match.heatmap),
     },
     localRecordId: null,
     fromLocalFullCopy: false,

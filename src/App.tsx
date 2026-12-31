@@ -44,6 +44,7 @@ import {
   autoDetectMapping,
   autoDetectTeams,
   computeMatchStats,
+  extractHeatmapPointsFromEvents,
   parseCsvContent,
   parseExcelArrayBuffer,
   parseXmlContent,
@@ -230,6 +231,11 @@ export function App() {
   ) => {
     const detectedMapping = autoDetectMapping(parsed.uniqueCategories);
     const detectedTeams = teamOverrides ?? autoDetectTeams(parsed.uniqueTeams);
+    const autoHeatmapPoints = extractHeatmapPointsFromEvents(
+      parsed.events,
+      detectedMapping,
+      detectedTeams
+    );
 
     setDataset(parsed);
     setParseError(null);
@@ -247,6 +253,14 @@ export function App() {
       matchDate: metaOverrides?.matchDate ?? prev.matchDate,
       manualScoreOverride: false,
       manualGoalsByQuarter: undefined,
+      heatmap:
+        autoHeatmapPoints.length > 0
+          ? {
+              title: 'Mapa de calor · Coordenadas del archivo',
+              points: autoHeatmapPoints,
+              attackDirection: 'right',
+            }
+          : metaOverrides?.heatmap,
     }));
   };
 
@@ -568,7 +582,47 @@ export function App() {
             teamB: prev.manualGoalsByQuarter.teamA,
           }
         : undefined,
+      heatmap: prev.heatmap?.points
+        ? {
+            ...prev.heatmap,
+            points: prev.heatmap.points.map((pt) => ({
+              ...pt,
+              team: pt.team === 'rival' ? 'cat' : 'rival',
+            })),
+          }
+        : prev.heatmap,
     }));
+  };
+
+  const fileCoordsCount = useMemo(() => {
+    if (!dataset) return 0;
+    return dataset.events.filter(
+      (ev) =>
+        typeof ev.x === 'number' &&
+        Number.isFinite(ev.x) &&
+        typeof ev.y === 'number' &&
+        Number.isFinite(ev.y)
+    ).length;
+  }, [dataset]);
+
+  const handleImportHeatmapFromFileCoords = () => {
+    if (!dataset) return;
+    const pts = extractHeatmapPointsFromEvents(
+      dataset.events,
+      mapping,
+      teamAssignment
+    );
+    if (pts.length === 0) return;
+    setMetadata((prev) => ({
+      ...prev,
+      heatmap: {
+        ...(prev.heatmap ?? {}),
+        title: prev.heatmap?.title || 'Mapa de calor · Coordenadas del archivo',
+        points: pts,
+        attackDirection: prev.heatmap?.attackDirection ?? 'right',
+      },
+    }));
+    showArchiveNotice(`Se cargaron ${pts.length} puntos X/Y al mapa de calor.`);
   };
 
   const stats = useMemo(() => {
@@ -894,8 +948,10 @@ export function App() {
               mapping={mapping}
               teamAssignment={teamAssignment}
               stats={stats}
+              theme={theme}
               appAccent={appAccent}
               defaultColors={defaultColors}
+              fileCoordsCount={fileCoordsCount}
               onMetadataChange={(patch) =>
                 setMetadata((prev) => ({ ...prev, ...patch }))
               }
@@ -908,6 +964,7 @@ export function App() {
               onApplyColorPreset={handleApplyColorPreset}
               onSaveColorsAsDefault={handleSaveColorsAsDefault}
               onResetColorsToCat={handleResetColorsToCat}
+              onImportHeatmapFromFileCoords={handleImportHeatmapFromFileCoords}
             />
 
             <PreviewExportStep

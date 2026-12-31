@@ -8,6 +8,7 @@ import type {
   TagMapping,
   TeamAssignment,
 } from '../types';
+import { sanitizeHeatmap } from './heatmap';
 
 export const MATCHES_STORAGE_KEY = 'cortestats-matches-v1';
 export const MATCH_SCHEMA_VERSION = 'cortestats.match.v1' as const;
@@ -126,6 +127,14 @@ function sanitizeEvent(raw: unknown, idx: number): RawEvent | null {
     execution: typeof e.execution === 'string' ? e.execution : undefined,
     outcome: typeof e.outcome === 'string' ? e.outcome : undefined,
     blockType: typeof e.blockType === 'string' ? e.blockType : undefined,
+    x:
+      typeof e.x === 'number' && Number.isFinite(e.x)
+        ? e.x
+        : undefined,
+    y:
+      typeof e.y === 'number' && Number.isFinite(e.y)
+        ? e.y
+        : undefined,
   };
 }
 
@@ -158,6 +167,8 @@ function sanitizeColumnMapping(raw: unknown): ColumnMapping | undefined {
     execution: typeof c.execution === 'string' ? c.execution : '',
     outcome: typeof c.outcome === 'string' ? c.outcome : '',
     blockType: typeof c.blockType === 'string' ? c.blockType : '',
+    posX: typeof c.posX === 'string' ? c.posX : '',
+    posY: typeof c.posY === 'string' ? c.posY : '',
   };
 }
 
@@ -261,6 +272,7 @@ export function parseMatchJson(jsonText: string): SavedMatchRecord {
         ? rawMeta.footerHandle
         : '@corte.tactico',
     quartersMetric,
+    heatmap: sanitizeHeatmap(rawMeta.heatmap),
   };
 
   const rawTeam =
